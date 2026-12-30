@@ -3,7 +3,7 @@
 """Writes ``WEBDOO_VERSION`` and ``release.json`` for a Webdoo release.
 
     tools/webdoo/release_manifest.py --version 20.0.4 [--security] \\
-        [--upstream-commit SHA] [--image ghcr.io/aa-eion/webdoo@sha256:...] \\
+        [--upstream-commit SHA] [--image ghcr.io/issen-software-group/webdoo@sha256:...] \\
         [--source-asset webdoo-20.0.4.tar.gz] [--previous release.json] \\
         [--out release.json]
 

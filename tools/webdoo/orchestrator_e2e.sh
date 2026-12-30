@@ -8,7 +8,7 @@
 #   tools/webdoo/orchestrator_e2e.sh INSTANCE PORT FROM TO BROKEN [systemd]
 #
 # FROM is the release that runs now; TO and BROKEN are local images
-# ghcr.io/aa-eion/webdoo:<release> (BROKEN is one that cannot start). With
+# ghcr.io/issen-software-group/webdoo:<release> (BROKEN is one that cannot start). With
 # "systemd" (direct install, run as root) they are folders of
 # /opt/webdoo/INSTANCE/releases.
 # It writes in the deployment: only for throwaway sites.

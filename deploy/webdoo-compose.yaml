@@ -16,6 +16,8 @@
 #                    and after that its own pinned version wins (see
 #                    doc/webdoo/releases.md).
 #   WEBDOO_PORT      published port (8069)
+#   WEBDOO_WEBSOCKET_PORT  port for /websocket (live notifications), for the
+#                    reverse proxy; a free one when it is not set
 #   WEBDOO_BIND      address to publish on (0.0.0.0; use 127.0.0.1 behind a
 #                    reverse proxy with TLS)
 #   WEBDOO_MEMORY, WEBDOO_CPUS, POSTGRES_MEMORY   resources (2g, 2, 1g)
@@ -106,7 +108,7 @@ services:
 
   web:
     <<: *hardening
-    image: ghcr.io/aa-eion/webdoo:${WEBDOO_VERSION:?set WEBDOO_VERSION to a Webdoo release such as 20.0.1}
+    image: ghcr.io/issen-software-group/webdoo:${WEBDOO_VERSION:?set WEBDOO_VERSION to a Webdoo release such as 20.0.1}
     container_name: webdoo-${WEBDOO_INSTANCE:-webdoo}-web
     labels:
       webdoo.instance: ${WEBDOO_INSTANCE:-webdoo}
@@ -130,6 +132,8 @@ services:
       - geoip:/usr/share/GeoIP:ro
     ports:
       - "${WEBDOO_BIND:-0.0.0.0}:${WEBDOO_PORT:-8069}:8069"
+      # Without a number, Docker picks a free port: two sites never collide.
+      - "${WEBDOO_BIND:-0.0.0.0}:${WEBDOO_WEBSOCKET_PORT:-}:8072"
     mem_limit: ${WEBDOO_MEMORY:-2g}
     cpus: ${WEBDOO_CPUS:-2}
     networks: [internal, egress]
@@ -139,7 +143,7 @@ services:
 
   orchestrator:
     <<: *hardening
-    image: ghcr.io/aa-eion/webdoo-orchestrator:latest
+    image: ghcr.io/issen-software-group/webdoo-orchestrator:latest
     pull_policy: always
     container_name: webdoo-${WEBDOO_INSTANCE:-webdoo}-orchestrator
     labels:
@@ -159,7 +163,7 @@ services:
         if echo "$$WEBDOO_VERSION" | grep -Eq '^[0-9]{2}\.[0-9]\.[0-9]+$$'; then
           version="$$WEBDOO_VERSION"; dev_image=""
         else
-          version=""; dev_image="\"$$series\" = \"ghcr.io/aa-eion/webdoo:$$WEBDOO_VERSION\""
+          version=""; dev_image="\"$$series\" = \"ghcr.io/issen-software-group/webdoo:$$WEBDOO_VERSION\""
         fi
         cat > /tmp/orchestrator.toml <<EOF
         instance = "$$WEBDOO_INSTANCE"
@@ -206,7 +210,7 @@ services:
 
   # Only access to Docker: containers and image pulls; no exec, volumes,
   # networks or builds. The orchestrator only pulls Webdoo's own images
-  # (ghcr.io/aa-eion/webdoo, -upgrade, -orchestrator), checked in its code.
+  # (ghcr.io/issen-software-group/webdoo, -upgrade, -orchestrator), checked in its code.
   socket-proxy:
     image: ghcr.io/tecnativa/docker-socket-proxy:v0.5.0
     container_name: webdoo-${WEBDOO_INSTANCE:-webdoo}-socket-proxy

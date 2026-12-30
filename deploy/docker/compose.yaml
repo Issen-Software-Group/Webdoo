@@ -37,6 +37,7 @@ services:
       - geoip:/usr/share/GeoIP:ro
     ports:
       - "${WEBDOO_BIND:-127.0.0.1}:${WEBDOO_PORT:-8069}:8069"
+      - "${WEBDOO_BIND:-127.0.0.1}:${WEBDOO_WEBSOCKET_PORT:-}:8072"
     mem_limit: ${WEBDOO_MEMORY:-2g}
     cpus: ${WEBDOO_CPUS:-2}
     networks: [internal, egress]

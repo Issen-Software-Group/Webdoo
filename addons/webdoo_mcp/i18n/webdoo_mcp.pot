@@ -6,8 +6,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Webdoo Server 20.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-16 13:01+0000\n"
-"PO-Revision-Date: 2026-12-16 13:01+0000\n"
+"POT-Creation-Date: 2026-12-30 00:15+0000\n"
+"PO-Revision-Date: 2026-12-30 00:15+0000\n"
 "Last-Translator: \n"
 "Language-Team: \n"
 "MIME-Version: 1.0\n"
@@ -22,8 +22,8 @@ msgid ""
 "Exposes Webdoo to AI agents through the Model Context Protocol (MCP).\n"
 "\n"
 "* Endpoint ``/mcp`` (streamable HTTP, JSON-RPC 2.0).\n"
-"* OAuth 2.1 with dynamic client registration and PKCE, rotating refresh\n"
-"  tokens, hashed tokens; Webdoo API keys with the ``mcp`` scope also work.\n"
+"* OAuth 2.1 with client ID metadata documents, dynamic client registration and\n"
+"  PKCE, rotating refresh tokens, hashed tokens; Webdoo API keys with the ``mcp`` scope also work.\n"
 "* Generic ORM tools that run as the signed-in user, under their access rights,\n"
 "  so every model of every installed module is covered.\n"
 "* Website builder tools, and tools declared by modules (``@mcp_tool``).\n"
@@ -207,6 +207,13 @@ msgid "Files"
 msgstr ""
 
 #. module: webdoo_mcp
+#: model:ir.model.fields,help:webdoo_mcp.field_webdoo_mcp_oauth_client__metadata_expires
+msgid ""
+"For a client identified by a web address: when its document there is read "
+"again"
+msgstr ""
+
+#. module: webdoo_mcp
 #: model:ir.model.fields,field_description:webdoo_mcp.field_webdoo_mcp_tool__gates
 msgid "Gates"
 msgstr ""
@@ -233,8 +240,20 @@ msgid "ID"
 msgstr ""
 
 #. module: webdoo_mcp
+#: model_terms:ir.ui.view,arch_db:webdoo_mcp.oauth_consent
+msgid "Identified by"
+msgstr ""
+
+#. module: webdoo_mcp
 #: model:ir.model.fields,field_description:webdoo_mcp.field_webdoo_mcp_policy__gate_irreversible
 msgid "Irreversible actions"
+msgstr ""
+
+#. module: webdoo_mcp
+#: model_terms:ir.ui.view,arch_db:webdoo_mcp.oauth_consent
+msgid ""
+"It is an app on your device: Webdoo cannot check which one receives the "
+"access."
 msgstr ""
 
 #. module: webdoo_mcp
@@ -328,6 +347,11 @@ msgstr ""
 #. module: webdoo_mcp
 #: model:ir.model.fields,help:webdoo_mcp.field_webdoo_mcp_policy__group_ids
 msgid "Members of any of these groups get this policy"
+msgstr ""
+
+#. module: webdoo_mcp
+#: model:ir.model.fields,field_description:webdoo_mcp.field_webdoo_mcp_oauth_client__metadata_expires
+msgid "Metadata Expires"
 msgstr ""
 
 #. module: webdoo_mcp
@@ -456,6 +480,11 @@ msgstr ""
 #. module: webdoo_mcp
 #: model:ir.model.fields,field_description:webdoo_mcp.field_webdoo_mcp_oauth_client__software
 msgid "Software"
+msgstr ""
+
+#. module: webdoo_mcp
+#: model:ir.model.fields,help:webdoo_mcp.field_webdoo_mcp_oauth_client__registered_dynamically
+msgid "The client introduced itself; an administrator did not create it"
 msgstr ""
 
 #. module: webdoo_mcp

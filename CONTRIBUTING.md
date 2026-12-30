@@ -2,11 +2,11 @@ Contributing to Webdoo
 ======================
 
 Webdoo is developed by [Issen Software Group](https://issensoftware.com) on
-[GitHub](https://github.com/AA-EION/Webdoo). Questions about contributing:
+[GitHub](https://github.com/Issen-Software-Group/Webdoo). Questions about contributing:
 [contactus@issensoftware.com](mailto:contactus@issensoftware.com).
 
 * Open pull requests against the current version branch of
-  [AA-EION/Webdoo](https://github.com/AA-EION/Webdoo). Use the pull request
+  [Issen-Software-Group/Webdoo](https://github.com/Issen-Software-Group/Webdoo). Use the pull request
   description to explain the change; there is no need to open an issue as well.
 * Search for duplicates before reporting an issue, and describe the steps to
   reproduce it.

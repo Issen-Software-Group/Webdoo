@@ -45,7 +45,7 @@ ADD --checksum=sha256:b6606157b27c13e044d0abbe670301f88de4e1782afca4f9c06a5817f3
 FROM ${PYTHON_IMAGE}
 ARG TARGETARCH
 LABEL org.opencontainers.image.title="Webdoo" \
-      org.opencontainers.image.source="https://github.com/AA-EION/Webdoo" \
+      org.opencontainers.image.source="https://github.com/Issen-Software-Group/Webdoo" \
       org.opencontainers.image.url="https://issensoftware.com" \
       org.opencontainers.image.licenses="LGPL-3.0-only" \
       org.opencontainers.image.vendor="Issen Software Group"

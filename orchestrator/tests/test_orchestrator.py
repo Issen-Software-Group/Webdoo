@@ -6,6 +6,7 @@
 import hashlib
 import io
 import json
+import os
 import shutil
 import sys
 import tarfile
@@ -15,6 +16,7 @@ import unittest
 import urllib.request
 import zipfile
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
@@ -76,10 +78,10 @@ class FakeDriver(Driver):
         self._do('switch', series)
 
     # versiones
-    web = 'ghcr.io/aa-eion/webdoo:20.0.1'
+    web = 'ghcr.io/issen-software-group/webdoo:20.0.1'
 
     def image_for(self, version, release=None):
-        return f'ghcr.io/aa-eion/webdoo:{version}'
+        return f'ghcr.io/issen-software-group/webdoo:{version}'
 
     def has_version(self, version, release=None):
         return True
@@ -203,12 +205,12 @@ class TestCompatibility(unittest.TestCase):
 
 class TestImageGuards(unittest.TestCase):
     def test_only_webdoo_images(self):
-        repos = ('ghcr.io/aa-eion/webdoo', 'ghcr.io/aa-eion/webdoo-orchestrator')
-        guards.check_image('ghcr.io/aa-eion/webdoo:20.0.3', repos)
-        guards.check_image('ghcr.io/aa-eion/webdoo:20.0.3@sha256:' + 'a' * 64, repos)
-        guards.check_image('ghcr.io/aa-eion/webdoo-orchestrator:latest', repos)
-        for ref in ('docker.io/library/alpine:3', 'ghcr.io/aa-eion/webdoo-evil:1', 'ghcr.io/aa-eion/webdoo',
-                    'ghcr.io/aa-eion/webdoo@sha256:abc', 'ghcr.io/aa-eion/webdoo:../x'):
+        repos = ('ghcr.io/issen-software-group/webdoo', 'ghcr.io/issen-software-group/webdoo-orchestrator')
+        guards.check_image('ghcr.io/issen-software-group/webdoo:20.0.3', repos)
+        guards.check_image('ghcr.io/issen-software-group/webdoo:20.0.3@sha256:' + 'a' * 64, repos)
+        guards.check_image('ghcr.io/issen-software-group/webdoo-orchestrator:latest', repos)
+        for ref in ('docker.io/library/alpine:3', 'ghcr.io/issen-software-group/webdoo-evil:1', 'ghcr.io/issen-software-group/webdoo',
+                    'ghcr.io/issen-software-group/webdoo@sha256:abc', 'ghcr.io/issen-software-group/webdoo:../x'):
             with self.assertRaises(guards.GuardError, msg=ref):
                 guards.check_image(ref, repos)
 
@@ -234,6 +236,25 @@ class TestAutotune(unittest.TestCase):
         self.assertIn('shared_buffers', autotune.postgres_options(big))
         detected = autotune.detect()
         self.assertGreater(detected.memory_mb, 0)
+
+    def test_sites_of_one_server_share_its_memory(self):
+        def detect(files, sites):
+            with tempfile.TemporaryDirectory() as folder:
+                for name in sites:
+                    os.mkdir(os.path.join(folder, name))
+                with mock.patch.object(autotune, '_read', files.get), mock.patch.object(autotune, 'SITES_DIR', folder):
+                    return autotune.detect()
+        service = 'system.slice/system-webdoo.slice/webdoo@acme.service'
+        own = {'/proc/self/cgroup': f'0::/{service}'}
+        alone = detect(own, ['acme'])
+        self.assertEqual(detect(own, ['acme', 'shop']).memory_mb, alone.memory_mb // 2)
+        self.assertEqual(detect({}, []).memory_mb, alone.memory_mb, 'a container has no such folder')
+        # A limit of the service, or of a slice above it, is respected and not divided.
+        for group in (service, 'system.slice/system-webdoo.slice'):
+            limited = detect({**own, f'/sys/fs/cgroup/{group}/memory.max': str(300 * autotune.MB),
+                              f'/sys/fs/cgroup/{group}/cpu.max': '50000 100000'}, ['acme', 'shop'])
+            self.assertEqual((limited.memory_mb, limited.cpus), (300, 0.5))
+        self.assertEqual(detect({'/sys/fs/cgroup/memory.max': str(400 * autotune.MB)}, []).memory_mb, 400)
 
 
 class TestEngine(OrchestratorCase):
@@ -614,10 +635,10 @@ class TestVersions(OrchestratorCase):
 
     def test_reconcile_puts_the_web_back_on_the_pinned_version(self):
         engine = self.engine()
-        self.driver.web = 'ghcr.io/aa-eion/webdoo:20.0.0'
+        self.driver.web = 'ghcr.io/issen-software-group/webdoo:20.0.0'
         self.config.mode = 'docker'
         self.assertEqual(engine.reconcile(), '20.0.1')
-        self.assertEqual(self.driver.web, 'ghcr.io/aa-eion/webdoo:20.0.1')
+        self.assertEqual(self.driver.web, 'ghcr.io/issen-software-group/webdoo:20.0.1')
         self.assertIsNone(engine.reconcile())
 
 
@@ -728,7 +749,7 @@ class TestDockerDriver(OrchestratorCase):
                     deleted.append(path)
                     return None
                 if path == '/images/json':
-                    return [{'RepoTags': [f'ghcr.io/aa-eion/webdoo:{v}']} for v in ('20.0.1', '20.0.2', '20.0.3', '20.0.10')] \
+                    return [{'RepoTags': [f'ghcr.io/issen-software-group/webdoo:{v}']} for v in ('20.0.1', '20.0.2', '20.0.3', '20.0.10')] \
                         + [{'RepoTags': ['postgres:16', 'other/webdoo:20.0.1']}, {'RepoTags': None}]
                 return []
 
@@ -754,18 +775,18 @@ class TestDockerPull(OrchestratorCase):
         api = self.API()
         driver = DockerDriver(self.config, api=api)
         digest = 'sha256:' + 'b' * 64
-        ref = driver.image_for('20.0.4', {'image': f'ghcr.io/aa-eion/webdoo@{digest}'})
-        self.assertEqual(ref, f'ghcr.io/aa-eion/webdoo:20.0.4@{digest}')
-        driver.prepare_version('20.0.4', {'image': f'ghcr.io/aa-eion/webdoo@{digest}'})
+        ref = driver.image_for('20.0.4', {'image': f'ghcr.io/issen-software-group/webdoo@{digest}'})
+        self.assertEqual(ref, f'ghcr.io/issen-software-group/webdoo:20.0.4@{digest}')
+        driver.prepare_version('20.0.4', {'image': f'ghcr.io/issen-software-group/webdoo@{digest}'})
         pulls = [p for m, p in api.calls if p.startswith('/images/create')]
-        self.assertEqual(pulls, [f'/images/create?fromImage=ghcr.io%2Faa-eion%2Fwebdoo&tag=sha256%3A{"b" * 64}'])
+        self.assertEqual(pulls, [f'/images/create?fromImage=ghcr.io%2Fissen-software-group%2Fwebdoo&tag=sha256%3A{"b" * 64}'])
         with self.assertRaises(guards.GuardError):
             driver.image_for('20.0.4', {'image': f'docker.io/evil/webdoo@{digest}'})
         with self.assertRaises(guards.GuardError):
             driver.pull('docker.io/library/alpine:3')
         self.config.docker.allow_pull = False
         with self.assertRaisesRegex(guards.GuardError, 'turned off'):
-            driver.pull('ghcr.io/aa-eion/webdoo:20.0.4')
+            driver.pull('ghcr.io/issen-software-group/webdoo:20.0.4')
 
 
 class TestSystemdDriver(OrchestratorCase):

@@ -39,6 +39,7 @@ on:
       - orchestrator/**
       - tools/webdoo/orchestrator_e2e.sh
       - tools/webdoo/orchestrator_self_update_e2e.sh
+      - tools/webdoo/two_sites_e2e.sh
       - install.ps1
       - odoo/**
       - addons/**
@@ -56,7 +57,7 @@ jobs:
   smoke:
     name: Build and smoke test (amd64)
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
         with:
@@ -99,7 +100,7 @@ jobs:
           done
           printf '127.0.0.1 ghcr.io\n::1 ghcr.io\n' | sudo tee -a /etc/hosts
           sudo systemctl restart docker
-          if docker pull -q ghcr.io/aa-eion/webdoo-orchestrator:latest; then echo "ghcr.io still answers"; exit 1; fi
+          if docker pull -q ghcr.io/issen-software-group/webdoo-orchestrator:latest; then echo "ghcr.io still answers"; exit 1; fi
 
       - name: Deploy with docker compose
         working-directory: deploy/docker
@@ -141,9 +142,9 @@ jobs:
           for v in 20.0.0 20.0.1 20.0.2; do
             broken=""; [ "$v" = 20.0.2 ] && broken=' && echo "raise SystemExit(3)" > /opt/webdoo/odoo-bin'
             printf 'FROM webdoo:ci\nUSER root\nRUN echo %s > /opt/webdoo/WEBDOO_VERSION%s\nUSER webdoo\n' "$v" "$broken" \
-              | docker build -q -t "ghcr.io/aa-eion/webdoo:$v" -
+              | docker build -q -t "ghcr.io/issen-software-group/webdoo:$v" -
           done
-          docker tag webdoo-orchestrator:ci ghcr.io/aa-eion/webdoo-orchestrator:latest
+          docker tag webdoo-orchestrator:ci ghcr.io/issen-software-group/webdoo-orchestrator:latest
           sh install.sh --docker --yes --no-pull --version 20.0.0 --instance smoke --port 8079 \
             --compose deploy/webdoo-compose.yaml --dir "$RUNNER_TEMP/webdoo-smoke"
           curl -fsS http://127.0.0.1:8079/web/health
@@ -177,6 +178,32 @@ jobs:
           $code = (Invoke-WebRequest http://127.0.0.1:8089/web/login).StatusCode
           if ($code -ne 200) { throw "login page: $code" }
           docker compose --project-directory "$env:RUNNER_TEMP/webdoo-winsite" down -v
+
+      - name: Two sites on one server stay apart
+        run: |
+          (cd "$RUNNER_TEMP/webdoo-smoke" && docker compose down -v)
+          # 20.0.0, its update, one that cannot start and a later one.
+          for v in 20.0.0 20.0.1 20.0.2 20.0.3; do
+            broken=""; [ "$v" = 20.0.2 ] && broken=' && echo "raise SystemExit(3)" > /opt/webdoo/odoo-bin'
+            printf 'FROM webdoo:ci\nUSER root\nRUN echo %s > /opt/webdoo/WEBDOO_VERSION%s\nUSER webdoo\n' "$v" "$broken" \
+              | docker build -q -t "ghcr.io/issen-software-group/webdoo:$v" -
+          done
+          mkdir -m 777 "$RUNNER_TEMP/modules"
+          docker run --rm -v "$RUNNER_TEMP/modules:/m" --entrypoint sh webdoo:ci -ec '
+            for m in site_a_only site_b_only; do
+              python3 /opt/webdoo/odoo-bin webdoo new $m -d /m/src --author "Issen Software Group" --source url:https://example.com/index.json
+              python3 /opt/webdoo/odoo-bin webdoo package /m/src/$m -o /m/dist
+            done'
+          sh install.sh --docker --yes --no-pull --version 20.0.0 --instance sitea --port 8101 \
+            --compose deploy/webdoo-compose.yaml --dir "$RUNNER_TEMP/webdoo-sitea"
+          # The installer never puts a second site in the place of the first one.
+          if sh install.sh --docker --no-pull --version 20.0.0 --instance sitea --port 8102 \
+            --compose deploy/webdoo-compose.yaml --dir "$RUNNER_TEMP/webdoo-sitea" < /dev/null; then exit 1; fi
+          if sh install.sh --docker --no-pull --version 20.0.0 --instance siteb --port 8101 \
+            --compose deploy/webdoo-compose.yaml --dir "$RUNNER_TEMP/webdoo-siteb"; then exit 1; fi
+          sh install.sh --docker --yes --no-pull --version 20.0.0 --instance siteb --port 8102 \
+            --compose deploy/webdoo-compose.yaml --dir "$RUNNER_TEMP/webdoo-siteb"
+          tools/webdoo/two_sites_e2e.sh sitea 8101 siteb 8102 20.0.0 20.0.1 20.0.2 20.0.3 "$RUNNER_TEMP/modules/dist"
 
       - name: Logs of the single-file compose
         if: always()
@@ -413,12 +440,12 @@ jobs:
           sed -i -e "s|^WEBDOO_IMAGE=.*|WEBDOO_IMAGE=ghcr.io/$owner/webdoo:$VERSION|" \
                  -e "s|^WEBDOO_ORCHESTRATOR_IMAGE=.*|WEBDOO_ORCHESTRATOR_IMAGE=ghcr.io/$owner/webdoo-orchestrator:latest|" \
                  "$kit/.env.example"
-          sed -i -e "s|^version = \"\"|version = \"$VERSION\"|" -e "s|ghcr.io/aa-eion/|ghcr.io/$owner/|g" "$kit/orchestrator.toml"
+          sed -i -e "s|^version = \"\"|version = \"$VERSION\"|" -e "s|ghcr.io/issen-software-group/|ghcr.io/$owner/|g" "$kit/orchestrator.toml"
           cp LICENSE COPYRIGHT "$kit/"
           tar -C "$out" -czf webdoo-docker.tar.gz webdoo-docker
           # Single-file compose pinned to this release (Webdoo fixed, orchestrator latest).
           sed -e "s|WEBDOO_VERSION:?set WEBDOO_VERSION to a Webdoo release such as 20.0.1}|WEBDOO_VERSION:-$VERSION}|g" \
-              -e "s|ghcr.io/aa-eion/|ghcr.io/$owner/|g" deploy/webdoo-compose.yaml > webdoo-compose.yaml
+              -e "s|ghcr.io/issen-software-group/|ghcr.io/$owner/|g" deploy/webdoo-compose.yaml > webdoo-compose.yaml
           grep -q "WEBDOO_VERSION:-$VERSION}" webdoo-compose.yaml
 
       - name: Upload

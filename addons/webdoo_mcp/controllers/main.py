@@ -6,12 +6,11 @@ import json
 import logging
 import re
 import time
-from datetime import timedelta
 from urllib.parse import urlencode, urlsplit
 
 import psycopg2.errors
 
-from odoo import fields, http
+from odoo import http
 from odoo.exceptions import (
     AccessDenied,
     AccessError,
@@ -23,6 +22,7 @@ from odoo.http import request
 from odoo.sql_db import PG_CONCURRENCY_EXCEPTIONS_TO_RETRY
 from odoo.tools import json_default
 
+from odoo.addons.webdoo_mcp.models import client_metadata
 from odoo.addons.webdoo_mcp.prompts import installed_prompts
 from odoo.addons.webdoo_mcp.tools import Tool
 
@@ -187,6 +187,8 @@ class WebdooMcp(http.Controller):
             'authorization_response_iss_parameter_supported': True,
         }
         if self._dcr_enabled():
+            data['client_id_metadata_document_supported'] = True
+            # Deprecated in 2026-07-28; kept for the clients that still need it.
             data['registration_endpoint'] = f'{base}/mcp/oauth/register'
         return _json(data, headers={'Access-Control-Allow-Origin': '*'})
 
@@ -198,10 +200,7 @@ class WebdooMcp(http.Controller):
         if not self._dcr_enabled():
             return _oauth_error('access_denied', 'dynamic client registration is disabled', 403)
         Client = request.env['webdoo.mcp.oauth.client'].sudo()
-        recent = Client.with_context(active_test=False).search_count([
-            ('registered_dynamically', '=', True),
-            ('create_date', '>', fields.Datetime.now() - timedelta(hours=1))])
-        if recent >= MAX_REGISTRATIONS_PER_HOUR:
+        if Client._registrations_last_hour() >= MAX_REGISTRATIONS_PER_HOUR:
             return _oauth_error('temporarily_unavailable', 'too many registrations, try later', 429)
         try:
             data = json.loads(request.httprequest.get_data(as_text=True) or '{}')
@@ -237,8 +236,18 @@ class WebdooMcp(http.Controller):
         Devuelve ``(client, params, error)``. Si el cliente o la URI de retorno
         no son válidos, ``error`` es una respuesta que NO redirige (RFC 6749 §4.1.2.1).
         """
-        client = request.env['webdoo.mcp.oauth.client'].sudo().search(
-            [('client_id', '=', kw.get('client_id') or '')], limit=1)
+        Client = request.env['webdoo.mcp.oauth.client'].sudo()
+        client_id = kw.get('client_id') or ''
+        if self._dcr_enabled() and client_metadata.is_metadata_url(client_id):
+            try:
+                client = Client._from_metadata_url(
+                    client_id, valid_redirect_uri, MAX_REDIRECT_URIS, MAX_REGISTRATIONS_PER_HOUR)
+            except client_metadata.MetadataError as e:
+                _logger.info("MCP client %s refused: %s", client_id, e)
+                return None, None, request.render('webdoo_mcp.oauth_error', {
+                    'message': f"This client cannot be identified: {e}."}, status=400)
+        else:
+            client = Client.search([('client_id', '=', client_id)], limit=1)
         redirect_uri = kw.get('redirect_uri') or ''
         if not client or not redirect_matches(client._redirect_uris(), redirect_uri):
             return None, None, request.render('webdoo_mcp.oauth_error', {
@@ -276,6 +285,9 @@ class WebdooMcp(http.Controller):
         return request.render('webdoo_mcp.oauth_consent', {
             'client': client, 'params': params, 'user': request.env.user,
             'redirect_host': urlsplit(params['redirect_uri']).netloc or urlsplit(params['redirect_uri']).scheme,
+            # Proven by https, unlike the name, which anyone can write.
+            'client_host': urlsplit(client.client_id).hostname if client.metadata_expires else False,
+            'local_app': urlsplit(params['redirect_uri']).scheme != 'https',
         }, headers={'X-Frame-Options': 'DENY', 'Content-Security-Policy': "frame-ancestors 'none'"})
 
     @http.route('/mcp/oauth/authorize', type='http', auth='user', methods=['POST'], website=True, sitemap=False)

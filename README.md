@@ -11,14 +11,14 @@
 [![Based on Odoo 20.0](https://img.shields.io/badge/based_on-Odoo_20.0-000000?style=for-the-badge)](https://github.com/odoo/odoo)
 [![Python 3.12+](https://img.shields.io/badge/python-3.12+-000000?style=for-the-badge&logo=python&logoColor=white)](requirements.txt)
 [![PostgreSQL 16](https://img.shields.io/badge/postgresql-16-000000?style=for-the-badge&logo=postgresql&logoColor=white)](doc/webdoo/deploy.md)
-[![Docker images](https://img.shields.io/badge/ghcr.io-amd64_·_arm64-000000?style=for-the-badge&logo=docker&logoColor=white)](https://github.com/AA-EION/Webdoo/pkgs/container/webdoo)
+[![Docker images](https://img.shields.io/badge/ghcr.io-amd64_·_arm64-000000?style=for-the-badge&logo=docker&logoColor=white)](https://github.com/Issen-Software-Group/Webdoo/pkgs/container/webdoo)
 
-[![Stars](https://img.shields.io/github/stars/AA-EION/Webdoo?style=flat-square&color=000000&labelColor=333333&logo=github)](https://github.com/AA-EION/Webdoo/stargazers)
-[![Forks](https://img.shields.io/github/forks/AA-EION/Webdoo?style=flat-square&color=000000&labelColor=333333)](https://github.com/AA-EION/Webdoo/network/members)
-[![Issues](https://img.shields.io/github/issues/AA-EION/Webdoo?style=flat-square&color=000000&labelColor=333333)](https://github.com/AA-EION/Webdoo/issues)
-[![Last commit](https://img.shields.io/github/last-commit/AA-EION/Webdoo?style=flat-square&color=000000&labelColor=333333)](https://github.com/AA-EION/Webdoo/commits)
-[![Docker build](https://img.shields.io/github/actions/workflow/status/AA-EION/Webdoo/docker.yml?style=flat-square&label=docker&labelColor=333333)](.github/workflows/docker.yml)
-[![Direct install](https://img.shields.io/github/actions/workflow/status/AA-EION/Webdoo/install.yml?style=flat-square&label=direct%20install&labelColor=333333)](.github/workflows/install.yml)
+[![Stars](https://img.shields.io/github/stars/Issen-Software-Group/Webdoo?style=flat-square&color=000000&labelColor=333333&logo=github)](https://github.com/Issen-Software-Group/Webdoo/stargazers)
+[![Forks](https://img.shields.io/github/forks/Issen-Software-Group/Webdoo?style=flat-square&color=000000&labelColor=333333)](https://github.com/Issen-Software-Group/Webdoo/network/members)
+[![Issues](https://img.shields.io/github/issues/Issen-Software-Group/Webdoo?style=flat-square&color=000000&labelColor=333333)](https://github.com/Issen-Software-Group/Webdoo/issues)
+[![Last commit](https://img.shields.io/github/last-commit/Issen-Software-Group/Webdoo?style=flat-square&color=000000&labelColor=333333)](https://github.com/Issen-Software-Group/Webdoo/commits)
+[![Docker build](https://img.shields.io/github/actions/workflow/status/Issen-Software-Group/Webdoo/docker.yml?style=flat-square&label=docker&labelColor=333333)](.github/workflows/docker.yml)
+[![Direct install](https://img.shields.io/github/actions/workflow/status/Issen-Software-Group/Webdoo/install.yml?style=flat-square&label=direct%20install&labelColor=333333)](.github/workflows/install.yml)
 [![PRs welcome](https://img.shields.io/badge/PRs-welcome-000000?style=flat-square&labelColor=333333)](CONTRIBUTING.md)
 [![Website](https://img.shields.io/badge/web-issensoftware.com-000000?style=flat-square&labelColor=333333)](https://issensoftware.com)
 
@@ -147,13 +147,13 @@ one site with its own PostgreSQL and its own orchestrator.
 **Linux and macOS**
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/AA-EION/Webdoo/20.0/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/Issen-Software-Group/Webdoo/20.0/install.sh | sh
 ```
 
 **Windows** (PowerShell)
 
 ```powershell
-irm https://raw.githubusercontent.com/AA-EION/Webdoo/20.0/install.ps1 | iex
+irm https://raw.githubusercontent.com/Issen-Software-Group/Webdoo/20.0/install.ps1 | iex
 ```
 
 The installer looks for Docker, starts it when it is stopped and offers to
@@ -162,6 +162,8 @@ Linux without Docker it can install Docker or install Webdoo natively with
 systemd (`| sh -s -- --native`). Inside a container it uses the Docker of the
 host when its socket is mounted. Options: `--instance`, `--port`, `--version`,
 `--local` (`-Instance`, `-Port`, `-Version`, `-Public` on Windows).
+For [several sites on one server](doc/webdoo/deploy.md#several-sites-on-one-server),
+run it once per site with its own `--instance` and `--port`.
 
 <br>
 
@@ -171,7 +173,7 @@ host when its socket is mounted. Options: `--instance`, `--port`, `--version`,
 </picture>
 
 ```bash
-curl -fsSLO https://github.com/AA-EION/Webdoo/releases/latest/download/webdoo-compose.yaml
+curl -fsSLO https://github.com/Issen-Software-Group/Webdoo/releases/latest/download/webdoo-compose.yaml
 docker compose -f webdoo-compose.yaml up -d
 ```
 
@@ -195,7 +197,7 @@ web editor (paste the file) or from this repository (compose path
 </picture>
 
 ```bash
-curl -fsSL https://github.com/AA-EION/Webdoo/releases/latest/download/webdoo-docker.tar.gz | tar xz
+curl -fsSL https://github.com/Issen-Software-Group/Webdoo/releases/latest/download/webdoo-docker.tar.gz | tar xz
 cd webdoo-docker
 cp .env.example .env      # instance name, images, resources
 ./secrets.sh              # database, master and orchestrator secrets
@@ -214,7 +216,7 @@ The kit keeps every setting in plain files (`.env`, `orchestrator.toml`,
 </picture>
 
 ```bash
-git clone https://github.com/AA-EION/Webdoo.git && cd Webdoo
+git clone https://github.com/Issen-Software-Group/Webdoo.git && cd Webdoo
 sudo deploy/install.sh --instance acme --port 8069
 ```
 
@@ -361,16 +363,16 @@ Lead maintainer<br>
 
 ### Contributors
 
-<a href="https://github.com/AA-EION/Webdoo/graphs/contributors">
-  <img alt="Contributors" src="https://contrib.rocks/image?repo=AA-EION/Webdoo&max=24">
+<a href="https://github.com/Issen-Software-Group/Webdoo/graphs/contributors">
+  <img alt="Contributors" src="https://contrib.rocks/image?repo=Issen-Software-Group/Webdoo&max=24">
 </a>
 
 ### Star history
 
-<a href="https://star-history.com/#AA-EION/Webdoo&Date">
+<a href="https://star-history.com/#Issen-Software-Group/Webdoo&Date">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=AA-EION/Webdoo&type=Date&theme=dark">
-    <img alt="Star history of Webdoo" src="https://api.star-history.com/svg?repos=AA-EION/Webdoo&type=Date" width="600">
+    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=Issen-Software-Group/Webdoo&type=Date&theme=dark">
+    <img alt="Star history of Webdoo" src="https://api.star-history.com/svg?repos=Issen-Software-Group/Webdoo&type=Date" width="600">
   </picture>
 </a>
 

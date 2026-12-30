@@ -1,7 +1,7 @@
 # Part of Webdoo, based on Odoo. See LICENSE file for full copyright and licensing details.
 {
     'name': 'Webdoo MCP',
-    'version': '1.1.0',
+    'version': '1.2.0',
     # Webdoo releases of the series this module supports (see module-guidelines.md).
     'webdoo': {'versions': '>=20.0.0'},
     'category': 'Website/Website',
@@ -10,8 +10,8 @@
 Exposes Webdoo to AI agents through the Model Context Protocol (MCP).
 
 * Endpoint ``/mcp`` (streamable HTTP, JSON-RPC 2.0).
-* OAuth 2.1 with dynamic client registration and PKCE, rotating refresh
-  tokens, hashed tokens; Webdoo API keys with the ``mcp`` scope also work.
+* OAuth 2.1 with client ID metadata documents, dynamic client registration and
+  PKCE, rotating refresh tokens, hashed tokens; Webdoo API keys with the ``mcp`` scope also work.
 * Generic ORM tools that run as the signed-in user, under their access rights,
   so every model of every installed module is covered.
 * Website builder tools, and tools declared by modules (``@mcp_tool``).

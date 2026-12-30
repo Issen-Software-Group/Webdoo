@@ -12,6 +12,10 @@
                     It will act as <strong t-out="user.name"/> through the MCP tools that your
                     administrator allows, with your access rights.
                 </p>
+                <p t-if="client_host">Identified by <strong t-out="client_host"/>.</p>
+                <p t-if="local_app" class="small">
+                    It is an app on your device: Webdoo cannot check which one receives the access.
+                </p>
                 <p class="text-muted small">
                     You will be sent back to <code t-out="redirect_host"/>.
                     Only continue if you started this connection yourself.

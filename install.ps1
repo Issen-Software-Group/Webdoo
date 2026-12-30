@@ -1,9 +1,9 @@
 # Webdoo installer for Windows (Linux and macOS: install.sh).
 #
-#   irm https://raw.githubusercontent.com/AA-EION/Webdoo/20.0/install.ps1 | iex
+#   irm https://raw.githubusercontent.com/Issen-Software-Group/Webdoo/20.0/install.ps1 | iex
 #
 # With options:
-#   & ([scriptblock]::Create((irm https://raw.githubusercontent.com/AA-EION/Webdoo/20.0/install.ps1))) -Instance acme -Port 8080
+#   & ([scriptblock]::Create((irm https://raw.githubusercontent.com/Issen-Software-Group/Webdoo/20.0/install.ps1))) -Instance acme -Port 8080
 #
 # Webdoo runs in Docker on Windows (Docker Desktop with WSL 2). The installer
 # checks that Docker is installed and running, starts Docker Desktop when it
@@ -14,7 +14,7 @@
 # Part of Webdoo, based on Odoo. See LICENSE file for full copyright and licensing details.
 param(
     [string]$Instance = "webdoo",
-    [int]$Port = 8069,
+    [ValidateRange(0, 63535)][int]$Port = 0,
     [string]$Version = "",
     [string]$Dir = "",
     [switch]$Public,
@@ -24,7 +24,7 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
-$Repo = "AA-EION/Webdoo"
+$Repo = "Issen-Software-Group/Webdoo"
 $Series = "20.0"
 
 function Step($text) { Write-Host ""; Write-Host "==> $text" -ForegroundColor White }
@@ -97,6 +97,48 @@ if ([int]::TryParse(("$dockerVersion" -split '\.')[0], [ref]$dockerMajor) -and $
 # -- deploy -----------------------------------------------------------------
 if (-not $Dir) { $Dir = Join-Path $HOME "webdoo\$Instance" }
 $Bind = if ($Public) { "0.0.0.0" } else { "127.0.0.1" }
+$envFile = Join-Path $Dir ".env"
+$websocketPort = 0
+$extra = ""
+if (Test-Path $envFile) {
+    # The site exists: keep its settings. Without this, a second site installed with
+    # only -Port would take the place of the first one.
+    $old = @{}
+    foreach ($line in Get-Content $envFile) {
+        if ($line -match '^([A-Z_]+)=(.*)$') {
+            $old[$Matches[1]] = $Matches[2]
+            # Settings added by hand (memory, automatic updates...) are kept.
+            if ($Matches[1] -notmatch '^WEBDOO_(INSTANCE|VERSION|PORT|WEBSOCKET_PORT|BIND)$') { $extra += "$line`n" }
+        }
+    }
+    $oldPort = if ($old["WEBDOO_PORT"]) { [int]$old["WEBDOO_PORT"] } else { 8069 }
+    if ($Port -and $Port -ne $oldPort) {
+        if (-not (Ask "The site '$Instance' already exists on port $oldPort. Move it to port ${Port}?")) {
+            Fail "the site '$Instance' already exists on port $oldPort. For another site, choose its own name: -Instance NAME -Port $Port"
+        }
+    } else {
+        $Port = $oldPort
+        if ($old["WEBDOO_WEBSOCKET_PORT"]) { $websocketPort = [int]$old["WEBDOO_WEBSOCKET_PORT"] }
+    }
+    if (-not $Public -and $old["WEBDOO_BIND"]) { $Bind = $old["WEBDOO_BIND"] }
+    # Its version only changes through the orchestrator.
+    $ErrorActionPreference = "Continue"
+    $image = docker inspect -f '{{.Config.Image}}' "webdoo-$Instance-web" 2>$null
+    $ErrorActionPreference = "Stop"
+    if ("$image" -match ':([0-9]+\.[0-9]+\.[0-9]+)(@.*)?$' -and $Matches[1] -ne $Version) {
+        $Version = $Matches[1]
+        Info "the site runs Webdoo ${Version}: it stays there (update it from Settings > Webdoo)"
+    }
+} else {
+    if (-not $Port) { $Port = 8069 }
+    foreach ($p in $Port, ($Port + 2000)) {
+        $listeners = [System.Net.NetworkInformation.IPGlobalProperties]::GetIPGlobalProperties().GetActiveTcpListeners()
+        if ($listeners | Where-Object { $_.Port -eq $p }) {
+            Fail "port $p is already in use. For another site choose its own name and port: -Instance NAME -Port PORT (it uses PORT, and PORT + 2000 for the websocket)"
+        }
+    }
+}
+if (-not $websocketPort) { $websocketPort = $Port + 2000 }
 
 Step "Preparing $Dir"
 New-Item -ItemType Directory -Force -Path $Dir | Out-Null
@@ -112,9 +154,11 @@ $envText = @"
 WEBDOO_INSTANCE=$Instance
 WEBDOO_VERSION=$Version
 WEBDOO_PORT=$Port
+WEBDOO_WEBSOCKET_PORT=$websocketPort
 WEBDOO_BIND=$Bind
+$extra
 "@
-[System.IO.File]::WriteAllText((Join-Path $Dir ".env"), $envText.Replace("`r`n", "`n"))
+[System.IO.File]::WriteAllText($envFile, $envText.Replace("`r`n", "`n"))
 Info "compose.yaml and .env ready (Webdoo $Version, orchestrator latest)"
 
 Step "Starting Webdoo (first start installs the site: a few minutes)"
@@ -136,6 +180,7 @@ Write-Host ""
 Write-Host "  Webdoo is ready  " -ForegroundColor White
 Write-Host ""
 Write-Host "    Open:             http://localhost:$Port" -ForegroundColor White
+Write-Host "    Websocket:        port $websocketPort (send /websocket there from the reverse proxy)"
 Write-Host "    Files:            $Dir (cd there for docker compose ps, logs, down)"
 Write-Host "    User:             admin"
 Write-Host "    Password:         $master"

@@ -273,7 +273,7 @@ jobs:
       - name: Install and test with the Webdoo image
         run: |
           docker run --rm --network host -v "$PWD/addons:/mnt/extra:ro" --entrypoint python3 \\
-            ghcr.io/aa-eion/webdoo:20.0 /opt/webdoo/odoo-bin \\
+            ghcr.io/issen-software-group/webdoo:20.0 /opt/webdoo/odoo-bin \\
             --db_host 127.0.0.1 --db_user webdoo --db_password webdoo -d test \\
             --addons-path /opt/webdoo/addons,/opt/webdoo/odoo/addons,/mnt/extra \\
             -i {name} --test-tags /{name} --stop-after-init --log-level test
@@ -291,7 +291,7 @@ jobs:
       - name: Build the package
         run: |
           docker run --rm -v "$PWD:/src" -w /src --user "$(id -u)" --entrypoint python3 \\
-            ghcr.io/aa-eion/webdoo:20.0 /opt/webdoo/odoo-bin webdoo package /src/{name} -o /src/dist
+            ghcr.io/issen-software-group/webdoo:20.0 /opt/webdoo/odoo-bin webdoo package /src/{name} -o /src/dist
       - name: Publish the release
         env:
           GH_TOKEN: ${{{{ github.token }}}}

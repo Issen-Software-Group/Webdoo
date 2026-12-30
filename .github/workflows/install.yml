@@ -18,6 +18,7 @@ on:
       - addons/**
       - install.ps1
       - tools/webdoo/orchestrator_e2e.sh
+      - tools/webdoo/two_sites_e2e.sh
       - .github/workflows/install.yml
   workflow_dispatch:
 
@@ -84,6 +85,55 @@ jobs:
         if: failure()
         run: sudo journalctl -u webdoo@demo -u webdoo-db@demo -u webdoo-orchestrator@demo --no-pager | tail -300
 
+  two-sites:
+    name: Two sites on one server
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: System packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends python3-venv python3-dev build-essential \
+            libpq-dev libldap2-dev libsasl2-dev
+          [ -x /usr/lib/postgresql/16/bin/initdb ] || sudo apt-get install -y --no-install-recommends postgresql-16
+          sudo systemctl disable --now postgresql 2>/dev/null || true
+
+      - name: Install both
+        run: |
+          sudo deploy/install.sh --instance sitea --version 20.0.0 --port 8101
+          # A port of the first site is refused, also the ones it derives from --port.
+          for port in 8101 9101 10101; do
+            if sudo deploy/install.sh --instance siteb --version 20.0.0 --port $port; then exit 1; fi
+          done
+          sudo deploy/install.sh --instance siteb --version 20.0.0 --port 8102
+          for p in 8101 8102; do
+            for i in $(seq 60); do curl -fsS http://127.0.0.1:$p/web/health && break; sleep 3; done
+          done
+
+      - name: They stay apart
+        run: |
+          for s in sitea siteb; do
+            cd /opt/webdoo/$s/releases
+            for v in 20.0.1 20.0.2 20.0.3; do
+              sudo cp -a 20.0.0 "$v"
+              echo "$v" | sudo tee "$v/WEBDOO_VERSION"
+            done
+            echo 'raise SystemExit(3)' | sudo tee 20.0.2/odoo-bin
+          done
+          cd "$GITHUB_WORKSPACE"
+          for m in site_a_only site_b_only; do
+            /opt/webdoo/sitea/current/venv/bin/python odoo-bin webdoo new $m -d "$RUNNER_TEMP/src" \
+              --author "Issen Software Group" --source url:https://example.com/index.json
+            /opt/webdoo/sitea/current/venv/bin/python odoo-bin webdoo package "$RUNNER_TEMP/src/$m" -o "$RUNNER_TEMP/dist"
+          done
+          sudo tools/webdoo/two_sites_e2e.sh sitea 8101 siteb 8102 20.0.0 20.0.1 20.0.2 20.0.3 "$RUNNER_TEMP/dist" systemd
+
+      - name: Logs
+        if: failure()
+        run: sudo journalctl -u 'webdoo*' --no-pager | tail -300
+
   # GitHub's Windows machines cannot run Linux containers, so here a stand-in for
   # Docker checks the script on both PowerShells; docker.yml runs it for real.
   windows:
@@ -122,4 +172,17 @@ jobs:
           if (-not (Test-Path "$dir/compose.yaml")) { throw "no compose.yaml" }
           $text = Get-Content -Raw "$dir/.env"
           if ($text -notmatch "(?m)^WEBDOO_VERSION=20.0.0$" -or $text -match "`r") { throw "bad .env" }
+          if ($text -notmatch "(?m)^WEBDOO_WEBSOCKET_PORT=10069$") { throw "bad websocket port" }
+          # Again with another port and no answer: the first site stays where it is.
+          Add-Content "$dir/.env" "WEBDOO_MEMORY=1500m"
+          & ${{ matrix.shell }} -NoProfile -ExecutionPolicy Bypass -File install.ps1 -Instance demo `
+            -Version 20.0.0 -Yes -Compose deploy/webdoo-compose.yaml -Dir $dir 2>&1 | Out-String | Write-Host
+          if ($LASTEXITCODE -ne 0) { throw "the second run failed" }
+          $text = Get-Content -Raw "$dir/.env"
+          if ($text -notmatch "(?m)^WEBDOO_PORT=8069$" -or $text -notmatch "(?m)^WEBDOO_MEMORY=1500m$") { throw "settings lost: $text" }
+          "" | & ${{ matrix.shell }} -NoProfile -ExecutionPolicy Bypass -File install.ps1 -Instance demo `
+            -Port 8070 -Version 20.0.0 -Compose deploy/webdoo-compose.yaml -Dir $dir 2>&1 | Out-String | Write-Host
+          if ($LASTEXITCODE -eq 0) { throw "a second site took the place of the first one" }
+          if ((Get-Content -Raw "$dir/.env") -notmatch "(?m)^WEBDOO_PORT=8069$") { throw "the port changed" }
+          $global:LASTEXITCODE = 0
           if ((Get-Content -Raw $env:DOCKER_CALLS) -notmatch "compose up -d --pull always --wait") { throw "Webdoo was not started" }

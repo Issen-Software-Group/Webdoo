@@ -1,11 +1,11 @@
 blank_issues_enabled: false
 contact_links:
   - name: "Questions and ideas"
-    url: https://github.com/AA-EION/Webdoo/discussions
+    url: https://github.com/Issen-Software-Group/Webdoo/discussions
     about: "Ask questions, share modules and propose ideas."
   - name: "Code contribution"
-    url: https://github.com/AA-EION/Webdoo/blob/20.0/CONTRIBUTING.md
+    url: https://github.com/Issen-Software-Group/Webdoo/blob/20.0/CONTRIBUTING.md
     about: "If you know the change to make, open a pull request directly."
   - name: "Security issue"
-    url: https://github.com/AA-EION/Webdoo/security/advisories/new
+    url: https://github.com/Issen-Software-Group/Webdoo/security/advisories/new
     about: "Report vulnerabilities privately, never in a public issue (see SECURITY.md)."

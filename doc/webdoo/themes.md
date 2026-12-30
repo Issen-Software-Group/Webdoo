@@ -87,8 +87,8 @@ It tries the GitHub tarball, then `git`; `--source DIR` uses a local checkout
 instead (offline builds). Running it again does nothing when the same commit
 is in place. The downloaded files are in `.gitignore` and `.dockerignore`.
 
-* Docker: the build runs it. `ghcr.io/aa-eion/webdoo` has only the Webdoo
-  themes (`WEBDOO_THEMES=webdoo`); `ghcr.io/aa-eion/webdoo-full` adds the Odoo
+* Docker: the build runs it. `ghcr.io/issen-software-group/webdoo` has only the Webdoo
+  themes (`WEBDOO_THEMES=webdoo`); `ghcr.io/issen-software-group/webdoo-full` adds the Odoo
   design themes (`WEBDOO_THEMES=all`).
 * Direct install: `deploy/install.sh` runs it (`WEBDOO_THEMES=all` in the
   environment adds the Odoo design themes).

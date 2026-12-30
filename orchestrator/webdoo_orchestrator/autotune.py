@@ -11,6 +11,7 @@ from dataclasses import asdict, dataclass
 MB = 1024 * 1024
 WORKER_MB = 300          # memoria típica de un worker de Webdoo
 MIN_WORKER_MB = 200
+SITES_DIR = '/etc/webdoo'    # one folder per directly installed site
 
 
 @dataclass
@@ -46,21 +47,53 @@ def _read(path):
         return None
 
 
+def _own_cgroups():
+    """Folders of this process's cgroup v2 and its parents.
+
+    Inside a container it is only the root; under systemd, where a limit such as
+    ``MemoryMax`` is set on the service or its slice, the root has none.
+    """
+    root = '/sys/fs/cgroup'
+    for line in (_read('/proc/self/cgroup') or '').splitlines():
+        if line.startswith('0::/'):
+            path = line[3:].strip('/')
+            while path and '..' not in path:
+                yield f'{root}/{path}'
+                path = path.rpartition('/')[0]
+    yield root
+
+
+def _sites():
+    """Webdoo sites installed directly on this server (``deploy/install.sh``); 1 in a container."""
+    try:
+        return max(sum(entry.is_dir() for entry in os.scandir(SITES_DIR)), 1)
+    except OSError:
+        return 1
+
+
 def detect():
-    """CPU y RAM efectivas (límites de cgroup v2/v1 incluidos)."""
+    """CPU y RAM efectivas (límites de cgroup v2/v1 incluidos).
+
+    Sites installed directly share the memory of the server: without a limit of
+    its own, each one takes an equal part.
+    """
     cpus = float(os.cpu_count() or 1)
     if hasattr(os, 'sched_getaffinity'):
         cpus = float(len(os.sched_getaffinity(0)))
-    quota = _read('/sys/fs/cgroup/cpu.max')
-    if quota and not quota.startswith('max'):
-        q, period = quota.split()
-        cpus = min(cpus, int(q) / int(period))
+    groups = list(_own_cgroups())
+    for group in groups:
+        quota = _read(f'{group}/cpu.max')
+        if quota and not quota.startswith('max'):
+            q, period = quota.split()
+            cpus = min(cpus, int(q) / int(period))
     total = os.sysconf('SC_PAGE_SIZE') * os.sysconf('SC_PHYS_PAGES') // MB
-    for path in ('/sys/fs/cgroup/memory.max', '/sys/fs/cgroup/memory/memory.limit_in_bytes'):
-        value = _read(path)
-        if value and value.isdigit() and int(value) < total * MB:
-            total = int(value) // MB
-            break
+    limits = [int(value) // MB
+              for path in (*(f'{group}/memory.max' for group in groups), '/sys/fs/cgroup/memory/memory.limit_in_bytes')
+              if (value := _read(path)) and value.isdigit()]
+    if limits and min(limits) < total:
+        total = min(limits)
+    else:
+        total //= _sites()
     return Resources(cpus=max(cpus, 0.5), memory_mb=int(total))
 
 
