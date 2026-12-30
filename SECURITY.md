@@ -13,7 +13,7 @@ version receives security fixes.
 ## Reporting a Vulnerability
 
 Please report security issues privately through GitHub:
-[Report a vulnerability](https://github.com/AA-EION/Webdoo/security/advisories/new).
+[Report a vulnerability](https://github.com/Issen-Software-Group/Webdoo/security/advisories/new).
 Do not open a public issue or pull request for a security problem.
 If you cannot use GitHub, write to
 [contactus@issensoftware.com](mailto:contactus@issensoftware.com) with

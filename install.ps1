@@ -1,9 +1,9 @@
 # Webdoo installer for Windows (Linux and macOS: install.sh).
 #
-#   irm https://raw.githubusercontent.com/AA-EION/Webdoo/20.0/install.ps1 | iex
+#   irm https://raw.githubusercontent.com/Issen-Software-Group/Webdoo/20.0/install.ps1 | iex
 #
 # With options:
-#   & ([scriptblock]::Create((irm https://raw.githubusercontent.com/AA-EION/Webdoo/20.0/install.ps1))) -Instance acme -Port 8080
+#   & ([scriptblock]::Create((irm https://raw.githubusercontent.com/Issen-Software-Group/Webdoo/20.0/install.ps1))) -Instance acme -Port 8080
 #
 # Webdoo runs in Docker on Windows (Docker Desktop with WSL 2). The installer
 # checks that Docker is installed and running, starts Docker Desktop when it
@@ -24,7 +24,7 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
-$Repo = "AA-EION/Webdoo"
+$Repo = "Issen-Software-Group/Webdoo"
 $Series = "20.0"
 
 function Step($text) { Write-Host ""; Write-Host "==> $text" -ForegroundColor White }

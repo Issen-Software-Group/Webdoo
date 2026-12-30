@@ -35,9 +35,9 @@ class Docker:
     pip_image: str = ''                                  # imagen para instalar dependencias de Python
     # Repositorios de imágenes: Webdoo <repo>:<versión> (fijada por digest al bajarla),
     # OpenUpgrade <repo>:<serie> y el propio orquestador <repo>:latest.
-    image_repo: str = 'ghcr.io/aa-eion/webdoo'
-    upgrade_repo: str = 'ghcr.io/aa-eion/webdoo-upgrade'
-    orchestrator_repo: str = 'ghcr.io/aa-eion/webdoo-orchestrator'
+    image_repo: str = 'ghcr.io/issen-software-group/webdoo'
+    upgrade_repo: str = 'ghcr.io/issen-software-group/webdoo-upgrade'
+    orchestrator_repo: str = 'ghcr.io/issen-software-group/webdoo-orchestrator'
     orchestrator_container: str = ''     # su propio contenedor, para actualizarse a sí mismo
     allow_pull: bool = True              # bajar solo imágenes de los tres repositorios de arriba
     self_update: bool = True             # seguir siempre la última versión del orquestador
@@ -58,7 +58,7 @@ class Config:
     mode: str = 'docker'                 # docker | systemd
     series: str = '20.0'
     version: str = ''                    # versión instalada al desplegar (20.0.N); el estado manda después
-    releases_url: str = 'https://api.github.com/repos/AA-EION/Webdoo/releases?per_page=50'
+    releases_url: str = 'https://api.github.com/repos/Issen-Software-Group/Webdoo/releases?per_page=50'
     check_updates_hours: int = 24        # buscar versiones nuevas (0 = nunca)
     auto_update: str = 'off'             # off | security | minor: aplicar solas las de la serie
     listen: str = '0.0.0.0:8070'

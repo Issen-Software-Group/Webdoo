@@ -147,7 +147,7 @@ DOCKER_STEPS = [
 
 DIRECT_STEPS = [
     ("Clone", "Python 3.12+ and PostgreSQL 16 binaries", [
-        "git clone https://github.com/", "  AA-EION/Webdoo.git", "cd Webdoo"]),
+        "git clone https://github.com/", "  Issen-Software-Group/Webdoo.git", "cd Webdoo"]),
     ("Install", "One instance, its own sandboxed services", [
         "sudo deploy/install.sh \\", "  --instance acme \\", "  --port 8069"]),
     ("Check", "systemd units created by the installer", [

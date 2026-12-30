@@ -100,7 +100,7 @@ jobs:
           done
           printf '127.0.0.1 ghcr.io\n::1 ghcr.io\n' | sudo tee -a /etc/hosts
           sudo systemctl restart docker
-          if docker pull -q ghcr.io/aa-eion/webdoo-orchestrator:latest; then echo "ghcr.io still answers"; exit 1; fi
+          if docker pull -q ghcr.io/issen-software-group/webdoo-orchestrator:latest; then echo "ghcr.io still answers"; exit 1; fi
 
       - name: Deploy with docker compose
         working-directory: deploy/docker
@@ -142,9 +142,9 @@ jobs:
           for v in 20.0.0 20.0.1 20.0.2; do
             broken=""; [ "$v" = 20.0.2 ] && broken=' && echo "raise SystemExit(3)" > /opt/webdoo/odoo-bin'
             printf 'FROM webdoo:ci\nUSER root\nRUN echo %s > /opt/webdoo/WEBDOO_VERSION%s\nUSER webdoo\n' "$v" "$broken" \
-              | docker build -q -t "ghcr.io/aa-eion/webdoo:$v" -
+              | docker build -q -t "ghcr.io/issen-software-group/webdoo:$v" -
           done
-          docker tag webdoo-orchestrator:ci ghcr.io/aa-eion/webdoo-orchestrator:latest
+          docker tag webdoo-orchestrator:ci ghcr.io/issen-software-group/webdoo-orchestrator:latest
           sh install.sh --docker --yes --no-pull --version 20.0.0 --instance smoke --port 8079 \
             --compose deploy/webdoo-compose.yaml --dir "$RUNNER_TEMP/webdoo-smoke"
           curl -fsS http://127.0.0.1:8079/web/health
@@ -186,7 +186,7 @@ jobs:
           for v in 20.0.0 20.0.1 20.0.2 20.0.3; do
             broken=""; [ "$v" = 20.0.2 ] && broken=' && echo "raise SystemExit(3)" > /opt/webdoo/odoo-bin'
             printf 'FROM webdoo:ci\nUSER root\nRUN echo %s > /opt/webdoo/WEBDOO_VERSION%s\nUSER webdoo\n' "$v" "$broken" \
-              | docker build -q -t "ghcr.io/aa-eion/webdoo:$v" -
+              | docker build -q -t "ghcr.io/issen-software-group/webdoo:$v" -
           done
           mkdir -m 777 "$RUNNER_TEMP/modules"
           docker run --rm -v "$RUNNER_TEMP/modules:/m" --entrypoint sh webdoo:ci -ec '
@@ -440,12 +440,12 @@ jobs:
           sed -i -e "s|^WEBDOO_IMAGE=.*|WEBDOO_IMAGE=ghcr.io/$owner/webdoo:$VERSION|" \
                  -e "s|^WEBDOO_ORCHESTRATOR_IMAGE=.*|WEBDOO_ORCHESTRATOR_IMAGE=ghcr.io/$owner/webdoo-orchestrator:latest|" \
                  "$kit/.env.example"
-          sed -i -e "s|^version = \"\"|version = \"$VERSION\"|" -e "s|ghcr.io/aa-eion/|ghcr.io/$owner/|g" "$kit/orchestrator.toml"
+          sed -i -e "s|^version = \"\"|version = \"$VERSION\"|" -e "s|ghcr.io/issen-software-group/|ghcr.io/$owner/|g" "$kit/orchestrator.toml"
           cp LICENSE COPYRIGHT "$kit/"
           tar -C "$out" -czf webdoo-docker.tar.gz webdoo-docker
           # Single-file compose pinned to this release (Webdoo fixed, orchestrator latest).
           sed -e "s|WEBDOO_VERSION:?set WEBDOO_VERSION to a Webdoo release such as 20.0.1}|WEBDOO_VERSION:-$VERSION}|g" \
-              -e "s|ghcr.io/aa-eion/|ghcr.io/$owner/|g" deploy/webdoo-compose.yaml > webdoo-compose.yaml
+              -e "s|ghcr.io/issen-software-group/|ghcr.io/$owner/|g" deploy/webdoo-compose.yaml > webdoo-compose.yaml
           grep -q "WEBDOO_VERSION:-$VERSION}" webdoo-compose.yaml
 
       - name: Upload

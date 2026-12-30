@@ -114,11 +114,14 @@ jobs:
         working-directory: deploy/docker
         env:
           PREVIOUS: ${{ steps.v.outputs.previous }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -eu
-          owner=$(echo '${{ github.repository_owner }}' | tr '[:upper:]' '[:lower:]')
+          # The release says where its image is: the repository may have had
+          # another owner then, and images do not move with it.
+          image=$(gh release download "v$PREVIOUS" -R '${{ github.repository }}' -p release.json -O - | jq -er '.image | split("@")[0]')
           cp .env.example .env
-          sed -i -e "s|^WEBDOO_IMAGE=.*|WEBDOO_IMAGE=ghcr.io/$owner/webdoo:$PREVIOUS|" \
+          sed -i -e "s|^WEBDOO_IMAGE=.*|WEBDOO_IMAGE=$image:$PREVIOUS|" \
                  -e 's|^WEBDOO_ORCHESTRATOR_IMAGE=.*|WEBDOO_ORCHESTRATOR_IMAGE=webdoo-orchestrator:next|' .env
           ./secrets.sh
           docker compose up -d --wait --wait-timeout 900

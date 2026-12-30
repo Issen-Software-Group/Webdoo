@@ -1,8 +1,8 @@
 #!/bin/sh
 # Webdoo installer for Linux and macOS (Windows: install.ps1).
 #
-#   curl -fsSL https://raw.githubusercontent.com/AA-EION/Webdoo/20.0/install.sh | sh
-#   curl -fsSL https://raw.githubusercontent.com/AA-EION/Webdoo/20.0/install.sh | sh -s -- --native
+#   curl -fsSL https://raw.githubusercontent.com/Issen-Software-Group/Webdoo/20.0/install.sh | sh
+#   curl -fsSL https://raw.githubusercontent.com/Issen-Software-Group/Webdoo/20.0/install.sh | sh -s -- --native
 #
 # With Docker (required on macOS, preferred on Linux) it deploys the single-file
 # compose (deploy/webdoo-compose.yaml) with every image from ghcr.io. On Linux
@@ -23,7 +23,7 @@
 # Part of Webdoo, based on Odoo. See LICENSE file for full copyright and licensing details.
 set -eu
 
-REPO="AA-EION/Webdoo"
+REPO="Issen-Software-Group/Webdoo"
 SERIES="20.0"
 MODE=""
 INSTANCE="webdoo"

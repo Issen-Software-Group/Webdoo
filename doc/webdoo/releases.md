@@ -53,7 +53,7 @@ which gets no updates from the orchestrator.
    tests, **updates a database of the previous release
    to this code** (`-u all`, then the site must answer), creates the annotated
    tag `v20.0.N` and calls `docker.yml`, which publishes:
-   - `ghcr.io/aa-eion/webdoo:20.0.N` (and `webdoo-full`, `webdoo-upgrade`),
+   - `ghcr.io/issen-software-group/webdoo:20.0.N` (and `webdoo-full`, `webdoo-upgrade`),
      with `WEBDOO_VERSION` inside;
    - the GitHub release with `release.json`, `webdoo-20.0.N.tar.gz` (source for
      the native install), `webdoo-compose.yaml` and `webdoo-docker.tar.gz`
@@ -77,7 +77,7 @@ and `release.json` would no longer describe what they run.
  "version": "20.0.4", "series": "20.0", "date": "2026-12-20T10:00:00Z",
  "security": false, "min_orchestrator": "1.0.0",
  "upstream": {"repository": "odoo/odoo", "branch": "20.0", "commit": "<sha>"},
- "image": "ghcr.io/aa-eion/webdoo@sha256:<digest>",
+ "image": "ghcr.io/issen-software-group/webdoo@sha256:<digest>",
  "source": {"asset": "webdoo-20.0.4.tar.gz", "sha256": "<sha256>"},
  "modules": {"account": "20.0.1.6", "website": "20.0.1.1", "...": "..."},
  "previous": "20.0.3", "changed": ["account"], "added": []
@@ -157,7 +157,7 @@ upgrade.
 
 - **Check** (once a day, `check_updates_hours`, or Settings > Webdoo >
   Deployment > Check for updates, or the MCP tool `deploy_check_updates`):
-  reads the GitHub releases of `AA-EION/Webdoo` and the `release.json` of each
+  reads the GitHub releases of `Issen-Software-Group/Webdoo` and the `release.json` of each
   newer one; keeps the latest of the series, whether any pending one is a
   security release, and newer series.
 - **Update** (button Update Webdoo, MCP `deploy_update`, or automatic with

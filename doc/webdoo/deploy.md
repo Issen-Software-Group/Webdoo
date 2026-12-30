@@ -20,13 +20,13 @@ The images are public on GitHub Container Registry, for `linux/amd64` and
 
 | Image | Contents |
 | --- | --- |
-| `ghcr.io/aa-eion/webdoo:20.0.N` | Webdoo, one image per release (never moves) |
-| `ghcr.io/aa-eion/webdoo-orchestrator:latest` | Webdoo Orchestrator (always its latest release) |
-| `ghcr.io/aa-eion/webdoo-upgrade:20.0` | Webdoo with OpenUpgrade, used by the orchestrator to migrate to this series |
+| `ghcr.io/issen-software-group/webdoo:20.0.N` | Webdoo, one image per release (never moves) |
+| `ghcr.io/issen-software-group/webdoo-orchestrator:latest` | Webdoo Orchestrator (always its latest release) |
+| `ghcr.io/issen-software-group/webdoo-upgrade:20.0` | Webdoo with OpenUpgrade, used by the orchestrator to migrate to this series |
 
 `webdoo:20.0` follows the series branch and is only for development; there is
 no `webdoo:latest`. Every image carries a signed build provenance and an SBOM:
-`gh attestation verify oci://ghcr.io/aa-eion/webdoo:20.0.1 --owner aa-eion`.
+`gh attestation verify oci://ghcr.io/issen-software-group/webdoo:20.0.1 --owner issen-software-group`.
 
 Versions: Webdoo always runs a fixed release (`20.0.N`), because moving to a
 new one means checking versions and running migrations. The orchestrator
@@ -39,8 +39,8 @@ automatic rollback. Branches, tags and the update flow are in
 ### One-line installer
 
 ```
-curl -fsSL https://raw.githubusercontent.com/AA-EION/Webdoo/20.0/install.sh | sh     # Linux, macOS
-irm https://raw.githubusercontent.com/AA-EION/Webdoo/20.0/install.ps1 | iex          # Windows
+curl -fsSL https://raw.githubusercontent.com/Issen-Software-Group/Webdoo/20.0/install.sh | sh     # Linux, macOS
+irm https://raw.githubusercontent.com/Issen-Software-Group/Webdoo/20.0/install.ps1 | iex          # Windows
 ```
 
 `install.sh` and `install.ps1` check that Docker is installed and running
@@ -79,7 +79,7 @@ container on several networks, which updates do.
 With the deploy kit of the last release, every setting stays in plain files:
 
 ```
-curl -fsSL https://github.com/AA-EION/Webdoo/releases/latest/download/webdoo-docker.tar.gz | tar xz
+curl -fsSL https://github.com/Issen-Software-Group/Webdoo/releases/latest/download/webdoo-docker.tar.gz | tar xz
 cd webdoo-docker
 cp .env.example .env               # instance name, images, resources
 ./secrets.sh                       # database, master and orchestrator secrets
@@ -170,8 +170,8 @@ sudo systemctl restart webdoo-db@acme webdoo@acme
 Run the installer once per site, each with its own name and port:
 
 ```
-curl -fsSL https://raw.githubusercontent.com/AA-EION/Webdoo/20.0/install.sh | sh -s -- --instance acme --port 8069 --local
-curl -fsSL https://raw.githubusercontent.com/AA-EION/Webdoo/20.0/install.sh | sh -s -- --instance shop --port 8070 --local
+curl -fsSL https://raw.githubusercontent.com/Issen-Software-Group/Webdoo/20.0/install.sh | sh -s -- --instance acme --port 8069 --local
+curl -fsSL https://raw.githubusercontent.com/Issen-Software-Group/Webdoo/20.0/install.sh | sh -s -- --instance shop --port 8070 --local
 ```
 
 Nothing is shared between them: each has its own database server, files,

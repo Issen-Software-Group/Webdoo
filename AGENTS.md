@@ -62,7 +62,7 @@ Goals, in rough order of how often they decide a trade-off:
   (Release workflow); only a new Odoo series is a major version. Never merge
   `odoo/master` into a series branch. See `doc/webdoo/releases.md`.
 - **Never open pull requests, issues or pushes against `odoo/odoo`** or any
-  other upstream. Work goes to `AA-EION/Webdoo` only. `sync_upstream.sh`
+  other upstream. Work goes to `Issen-Software-Group/Webdoo` only. `sync_upstream.sh`
   adds the `odoo` remote with pushing disabled; keep it that way.
 - **One branch, one pull request during the initial build.** All Webdoo work
   lands in the single open pull request towards `20.0` (PR #1), on its

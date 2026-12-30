@@ -132,7 +132,7 @@ if untouched "$B" orch "$A" update "$BROKEN" > /dev/null; then fail "a broken re
 echo "== removing old releases for one site keeps those the other one runs"
 untouched "$B" orch "$A" update "$LAST" > /dev/null || fail "update $A to $LAST"
 if [ "$MODE" = docker ]; then
-    docker image inspect "ghcr.io/aa-eion/webdoo:$FROM" > /dev/null || fail "the image of $B was removed"
+    docker image inspect "ghcr.io/issen-software-group/webdoo:$FROM" > /dev/null || fail "the image of $B was removed"
     docker restart "webdoo-$B-web" > /dev/null
 else
     [ -x "/opt/webdoo/$B/releases/$FROM/odoo-bin" ] || fail "the release of $B was removed"
