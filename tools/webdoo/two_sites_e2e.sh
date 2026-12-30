@@ -86,6 +86,16 @@ untouched() {   # untouched OTHER command...
 }
 
 for site in "$A" "$B"; do healthy "$site" || fail "$site is not running"; done
+# A new site makes its first scheduled backup on its own a minute or so after it starts:
+# wait for it, or it would look like a change that came from the other site.
+for site in "$A" "$B"; do
+    tries=0
+    until backups "$site" | grep -q scheduled; do
+        tries=$((tries + 1)); [ "$tries" -le 60 ] || fail "$site made no scheduled backup"
+        sleep 5
+    done
+done
+sleep 5     # the scheduler goes on with its other tasks right after the backup
 
 echo "== each site has its own identity, secrets and database"
 [ "$(query "$A" "SELECT value FROM ir_config_parameter WHERE key = 'database.uuid'")" != \
