@@ -1,13 +1,17 @@
 # Part of Webdoo, based on Odoo. See LICENSE file for full copyright and licensing details.
+import ipaddress
 import json
 import re
+import socket
 from datetime import timedelta
+from unittest.mock import patch
 from urllib.parse import parse_qs, urlencode, urlsplit
 
 from odoo import fields
 from odoo.tests import HttpCase, new_test_user, tagged
 
 from odoo.addons.webdoo_mcp.controllers.main import redirect_matches, valid_redirect_uri
+from odoo.addons.webdoo_mcp.models import client_metadata
 from odoo.addons.webdoo_mcp.models.webdoo_mcp import pkce_s256
 
 VERIFIER = 'v' * 20 + 'erifier-' + 'x' * 30
@@ -113,6 +117,87 @@ class TestWebdooMcpHttp(HttpCase):
         self.assertEqual(reuse.json()['error'], 'invalid_grant')
         response = self._post_json('/mcp', {'jsonrpc': '2.0', 'id': 1, 'method': 'ping'}, refreshed['access_token'])
         self.assertEqual(response.status_code, 401, "the whole token family is revoked")
+
+    def _metadata(self, url, **values):
+        return json.dumps({'client_id': url, 'client_name': 'Test agent', 'redirect_uris': [REDIRECT],
+                           'token_endpoint_auth_method': 'none', **values}).encode()
+
+    def _ask(self, client_id, redirect=REDIRECT):
+        return self.url_open('/mcp/oauth/authorize?' + urlencode({
+            'response_type': 'code', 'client_id': client_id, 'redirect_uri': redirect,
+            'code_challenge': pkce_s256(VERIFIER), 'code_challenge_method': 'S256'}))
+
+    def test_client_id_metadata_document(self):
+        url = 'https://agent.example/oauth/client.json'
+        Client = self.env['webdoo.mcp.oauth.client'].with_context(active_test=False)
+        server = self.url_open('/.well-known/oauth-authorization-server').json()
+        self.assertTrue(server['client_id_metadata_document_supported'])
+        with patch.object(client_metadata, 'fetch', return_value=(self._metadata(url), 600)) as fetch:
+            code = self._authorize(url)
+            self.assertEqual(fetch.call_count, 1, "the page and the answer share one reading")
+            tokens = self._token(grant_type='authorization_code', code=code, client_id=url,
+                                 redirect_uri=REDIRECT, code_verifier=VERIFIER).json()
+            self.assertIn('server_info', {t['name'] for t in self._rpc(tokens['access_token'], 'tools/list')['result']['tools']})
+            client = Client.search([('client_id', '=', url)])
+            self.assertEqual((client.name, client.registered_dynamically), ('Test agent', True))
+
+            self.authenticate('admin', 'admin')
+            page = self._ask(url)
+            self.assertIn('agent.example', page.text)
+            self.assertEqual(self._ask(url, 'https://evil.example/cb').status_code, 400)
+            # Once it expires, the document is read again and its changes count.
+            client.metadata_expires = fields.Datetime.now() - timedelta(seconds=1)
+            fetch.return_value = (self._metadata(url, redirect_uris=['https://agent.example/cb']), 600)
+            self.assertEqual(self._ask(url).status_code, 400, "that redirect URI is no longer in the document")
+            self.assertEqual(self._ask(url, 'https://agent.example/cb').status_code, 200)
+            # A failed reading does not fall back on the old document.
+            client.metadata_expires = fields.Datetime.now() - timedelta(seconds=1)
+            fetch.side_effect = client_metadata.MetadataError("agent.example does not answer")
+            self.assertEqual(self._ask(url, 'https://agent.example/cb').status_code, 400)
+            fetch.side_effect = None
+            # What an administrator closes stays closed.
+            client.active = False
+            self.assertEqual(self._ask(url, 'https://agent.example/cb').status_code, 400)
+            client.active = True
+            self.env['ir.config_parameter'].sudo().set_bool('webdoo_mcp.allow_dynamic_registration', False)
+            calls = fetch.call_count
+            self.assertEqual(self._ask('https://other.example/client.json').status_code, 400)
+            self.assertEqual(fetch.call_count, calls, "nothing is asked when clients cannot introduce themselves")
+            self.assertNotIn('client_id_metadata_document_supported',
+                             self.url_open('/.well-known/oauth-authorization-server').json())
+
+    def test_client_id_metadata_rules(self):
+        for bad in ('http://a.example/c.json', 'https://a.example', 'https://a.example/c#x', 'https://u:p@a.example/c',
+                    'https://a.example/../c', 'https://a.example:8443/c', 'https://a.example/c d', 'abc', ''):
+            self.assertFalse(client_metadata.is_metadata_url(bad), bad)
+        url = 'https://a.example/c.json'
+        self.assertTrue(client_metadata.is_metadata_url(url))
+        for values in ({'client_id': url + '?'}, {'client_name': ''}, {'redirect_uris': []}, {'client_secret': 'x'},
+                       {'redirect_uris': ['http://evil.example/cb']}, {'redirect_uris': ['https://a.example/\nb']},
+                       {'token_endpoint_auth_method': 'client_secret_post'}, {'grant_types': ['client_credentials']}):
+            with self.assertRaises(client_metadata.MetadataError, msg=values):
+                client_metadata.parse(url, self._metadata(url, **values), valid_redirect_uri, 10)
+        for text in (b'nope', b'[]'):
+            with self.assertRaises(client_metadata.MetadataError):
+                client_metadata.parse(url, text, valid_redirect_uri, 10)
+        for header, seconds in (('max-age=60', 60), ('public, max-age=999999999', 86400), ('no-store', 0), (None, 3600)):
+            self.assertEqual(client_metadata._ttl(header), seconds)
+
+    def test_client_id_metadata_only_from_public_addresses(self):
+        def resolve(*addresses):
+            return patch.object(client_metadata.socket, 'getaddrinfo', return_value=[
+                (socket.AF_INET6 if ipaddress.ip_address(a).version == 6 else socket.AF_INET,
+                 socket.SOCK_STREAM, 6, '', (a, 443)) for a in addresses])
+        for address in ('127.0.0.1', '10.0.0.5', '172.17.0.1', '192.168.1.1', '169.254.169.254', '100.64.0.1', '0.0.0.0',
+                        '::1', 'fd00::1', 'fe80::1', '::ffff:127.0.0.1', '64:ff9b::7f00:1', '2002:7f00:1::', '224.0.0.1'):
+            with self.subTest(address), resolve('8.8.8.8', address), \
+                    patch.object(client_metadata, '_download') as download, \
+                    self.assertRaises(client_metadata.MetadataError):
+                client_metadata.fetch('https://a.example/c.json')
+            download.assert_not_called()
+        with resolve('8.8.8.8'), patch.object(client_metadata, '_download', return_value=(b'{}', {})) as download:
+            client_metadata.fetch('https://a.example/c.json')
+        download.assert_called_once_with('https://a.example/c.json', '8.8.8.8')
 
     def test_pkce_is_required(self):
         client_id = self._register()

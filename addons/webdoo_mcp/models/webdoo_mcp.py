@@ -8,6 +8,7 @@ from datetime import timedelta
 from odoo import _, api, fields, models
 from odoo.exceptions import AccessDenied
 
+from odoo.addons.webdoo_mcp.models import client_metadata
 from odoo.addons.webdoo_mcp.tools import installed_tools
 
 _logger = logging.getLogger(__name__)
@@ -182,7 +183,10 @@ class WebdooMcpOauthClient(models.Model):
     redirect_uris = fields.Text(required=True, help="One URI per line")
     software = fields.Char(readonly=True, help="software_id / software_version sent at registration")
     active = fields.Boolean(default=True)
-    registered_dynamically = fields.Boolean(readonly=True)
+    registered_dynamically = fields.Boolean(
+        readonly=True, help="The client introduced itself; an administrator did not create it")
+    metadata_expires = fields.Datetime(
+        readonly=True, help="For a client identified by a web address: when its document there is read again")
     token_ids = fields.One2many('webdoo.mcp.token', 'client_id')
     last_used = fields.Datetime(readonly=True)
 
@@ -190,6 +194,34 @@ class WebdooMcpOauthClient(models.Model):
 
     def _redirect_uris(self):
         return [uri.strip() for uri in (self.redirect_uris or '').splitlines() if uri.strip()]
+
+    @api.model
+    def _from_metadata_url(self, url, valid_redirect_uri, max_redirect_uris, max_per_hour):
+        """The client whose ``client_id`` is ``url``, from the document at that address.
+
+        Raises ``MetadataError``. A client that an administrator archived stays out.
+        """
+        client = self.sudo().with_context(active_test=False).search([('client_id', '=', url)], limit=1)
+        now = fields.Datetime.now()
+        if client and (not client.active or not client.registered_dynamically
+                       or (client.metadata_expires and client.metadata_expires > now)):
+            return client.filtered('active')
+        if not client and self._registrations_last_hour() >= max_per_hour:
+            raise client_metadata.MetadataError("too many new clients, try later")
+        body, ttl = client_metadata.fetch(url)
+        info = client_metadata.parse(url, body, valid_redirect_uri, max_redirect_uris)
+        values = {'name': info['name'], 'redirect_uris': '\n'.join(info['redirect_uris']),
+                  'metadata_expires': now + timedelta(seconds=ttl)}
+        if client:
+            client.write(values)
+            return client
+        return client.create(dict(values, client_id=url, registered_dynamically=True))
+
+    @api.model
+    def _registrations_last_hour(self):
+        return self.sudo().with_context(active_test=False).search_count([
+            ('registered_dynamically', '=', True),
+            ('create_date', '>', fields.Datetime.now() - timedelta(hours=1))])
 
     def action_revoke_tokens(self):
         self.sudo().token_ids.write({'revoked': True})

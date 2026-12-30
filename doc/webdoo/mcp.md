@@ -11,9 +11,13 @@ the [Model Context Protocol](https://modelcontextprotocol.io).
   `initialize`, `2025-11-25`, `2025-06-18` and `2025-03-26`.
 - Clients that support MCP authorization discover everything from
   `/.well-known/oauth-protected-resource` and
-  `/.well-known/oauth-authorization-server`: they register themselves
-  (dynamic client registration), send the user to a consent page and get
-  tokens with PKCE (S256 only).
+  `/.well-known/oauth-authorization-server`: they introduce themselves, send
+  the user to a consent page and get tokens with PKCE (S256 only). A client
+  introduces itself with a
+  [client ID metadata document](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization/client-registration)
+  (its `client_id` is the https address of a JSON document that describes it)
+  or, for older clients, with dynamic client registration, which that revision
+  deprecates.
 - Scripts can use a Webdoo API key created with the `mcp` scope:
   `Authorization: Bearer <key>`.
 
@@ -25,9 +29,17 @@ Security properties:
   Presenting a used refresh token revokes the whole token family.
 - Only SHA-256 hashes of codes and tokens are stored.
 - Requests with a foreign `Origin` header are refused (DNS rebinding).
-- Dynamic registration can be turned off with the system parameter
-  `webdoo_mcp.allow_dynamic_registration` (then admins create clients in
-  Settings > Webdoo > MCP > Clients). At most 30 registrations per hour.
+- A client's metadata document is read only when a signed-in user is sent to
+  the consent page, over https on port 443, from a public address (never the
+  server's own network), without redirects and up to 32 KB. It is reused for as
+  long as its `Cache-Control` says (24 hours at most) and read again after
+  that; if it cannot be read, the connection is refused. The consent page shows
+  the address that identifies the client. The server must be able to go out to
+  the internet for this; without it, agents use dynamic registration.
+- Clients can be kept from introducing themselves, in both ways, with the system
+  parameter `webdoo_mcp.allow_dynamic_registration` (then admins create clients
+  in Settings > Webdoo > MCP > Clients). At most 30 new clients per hour.
+  Archiving a client there closes the door to it.
 - Every tool call is logged (Settings > Webdoo > MCP > Call log, 90 days).
 
 ## Permissions

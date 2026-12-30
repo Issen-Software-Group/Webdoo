@@ -23,8 +23,8 @@ msgid ""
 "Exposes Webdoo to AI agents through the Model Context Protocol (MCP).\n"
 "\n"
 "* Endpoint ``/mcp`` (streamable HTTP, JSON-RPC 2.0).\n"
-"* OAuth 2.1 with dynamic client registration and PKCE, rotating refresh\n"
-"  tokens, hashed tokens; Webdoo API keys with the ``mcp`` scope also work.\n"
+"* OAuth 2.1 with client ID metadata documents, dynamic client registration and\n"
+"  PKCE, rotating refresh tokens, hashed tokens; Webdoo API keys with the ``mcp`` scope also work.\n"
 "* Generic ORM tools that run as the signed-in user, under their access rights,\n"
 "  so every model of every installed module is covered.\n"
 "* Website builder tools, and tools declared by modules (``@mcp_tool``).\n"
@@ -605,3 +605,36 @@ msgstr "Dinero"
 msgid "Move money: refund, charge, capture or void payments, or pay out"
 msgstr ""
 "Mover dinero: devolver, cobrar, capturar o anular pagos, o enviar dinero"
+
+#. module: webdoo_mcp
+#: model:ir.model.fields,help:webdoo_mcp.field_webdoo_mcp_oauth_client__metadata_expires
+msgid ""
+"For a client identified by a web address: when its document there is read "
+"again"
+msgstr ""
+"Para un cliente identificado por una dirección web: cuándo se vuelve a leer "
+"su documento"
+
+#. module: webdoo_mcp
+#: model_terms:ir.ui.view,arch_db:webdoo_mcp.oauth_consent
+msgid "Identified by"
+msgstr "Identificado por"
+
+#. module: webdoo_mcp
+#: model_terms:ir.ui.view,arch_db:webdoo_mcp.oauth_consent
+msgid ""
+"It is an app on your device: Webdoo cannot check which one receives the "
+"access."
+msgstr ""
+"Es una aplicación de tu dispositivo: Webdoo no puede comprobar cuál recibe "
+"el acceso."
+
+#. module: webdoo_mcp
+#: model:ir.model.fields,field_description:webdoo_mcp.field_webdoo_mcp_oauth_client__metadata_expires
+msgid "Metadata Expires"
+msgstr "Vencimiento de los metadatos"
+
+#. module: webdoo_mcp
+#: model:ir.model.fields,help:webdoo_mcp.field_webdoo_mcp_oauth_client__registered_dynamically
+msgid "The client introduced itself; an administrator did not create it"
+msgstr "El cliente se presentó solo; no lo creó un administrador"
