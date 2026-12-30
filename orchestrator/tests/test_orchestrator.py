@@ -6,6 +6,7 @@
 import hashlib
 import io
 import json
+import os
 import shutil
 import sys
 import tarfile
@@ -15,6 +16,7 @@ import unittest
 import urllib.request
 import zipfile
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
@@ -234,6 +236,25 @@ class TestAutotune(unittest.TestCase):
         self.assertIn('shared_buffers', autotune.postgres_options(big))
         detected = autotune.detect()
         self.assertGreater(detected.memory_mb, 0)
+
+    def test_sites_of_one_server_share_its_memory(self):
+        def detect(files, sites):
+            with tempfile.TemporaryDirectory() as folder:
+                for name in sites:
+                    os.mkdir(os.path.join(folder, name))
+                with mock.patch.object(autotune, '_read', files.get), mock.patch.object(autotune, 'SITES_DIR', folder):
+                    return autotune.detect()
+        service = 'system.slice/system-webdoo.slice/webdoo@acme.service'
+        own = {'/proc/self/cgroup': f'0::/{service}'}
+        alone = detect(own, ['acme'])
+        self.assertEqual(detect(own, ['acme', 'shop']).memory_mb, alone.memory_mb // 2)
+        self.assertEqual(detect({}, []).memory_mb, alone.memory_mb, 'a container has no such folder')
+        # A limit of the service, or of a slice above it, is respected and not divided.
+        for group in (service, 'system.slice/system-webdoo.slice'):
+            limited = detect({**own, f'/sys/fs/cgroup/{group}/memory.max': str(300 * autotune.MB),
+                              f'/sys/fs/cgroup/{group}/cpu.max': '50000 100000'}, ['acme', 'shop'])
+            self.assertEqual((limited.memory_mb, limited.cpus), (300, 0.5))
+        self.assertEqual(detect({'/sys/fs/cgroup/memory.max': str(400 * autotune.MB)}, []).memory_mb, 400)
 
 
 class TestEngine(OrchestratorCase):

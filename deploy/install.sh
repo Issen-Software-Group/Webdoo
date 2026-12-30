@@ -16,11 +16,12 @@
 # Requisitos: systemd, python3 (3.12 o 3.13) con venv, PostgreSQL 16 (binarios en
 # /usr/lib/postgresql/16/bin, sin necesidad de que el servicio del sistema esté activo).
 set -eu
+umask 022
 
 INSTANCE=""
 SERIES="20.0"
 VERSION=""
-PORT="8069"
+PORT=""
 EXTERNAL_DB=""
 PG_BIN="/usr/lib/postgresql/16/bin"
 SOURCE="$(cd "$(dirname "$0")/.." && pwd)"
@@ -56,7 +57,35 @@ RELEASE="$ROOT/releases/${VERSION:-$SERIES}"
 DATA="/var/lib/webdoo/$INSTANCE"
 ETC="/etc/webdoo/$INSTANCE"
 STATE="/var/lib/webdoo-orchestrator/$INSTANCE"
+
+# Each site uses three ports, all on 127.0.0.1: PORT (Webdoo), PORT + 1000 (its
+# orchestrator) and PORT + 2000 (its websocket).
+NEW=1
+if [ -f "$ETC/odoo.conf" ]; then
+    NEW=""
+    old_port="$(sed -n 's/^http_port = //p' "$ETC/odoo.conf")"
+    [ -n "$PORT" ] || PORT="$old_port"
+fi
+PORT="${PORT:-8069}"
+echo "$PORT" | grep -Eq '^[0-9]{2,5}$' && [ "$PORT" -le 63535 ] || die "--port: a number up to 63535"
 ORCH_PORT=$((PORT + 1000))
+WEBSOCKET_PORT=$((PORT + 2000))
+if [ -n "$NEW" ] || [ "$PORT" != "$old_port" ]; then
+    for p in "$PORT" "$ORCH_PORT" "$WEBSOCKET_PORT"; do
+        [ -z "$(ss -ltnH "sport = :$p" 2>/dev/null)" ] \
+            || die "port $p is already in use. Each site uses PORT, PORT + 1000 and PORT + 2000: choose another --port"
+    done
+    # A site that is stopped now does not listen, but it will.
+    for conf in /etc/webdoo/*/odoo.conf; do
+        [ -f "$conf" ] && [ "$conf" != "$ETC/odoo.conf" ] || continue
+        other="$(sed -n 's/^http_port = //p' "$conf")"
+        for p in "$PORT" "$ORCH_PORT" "$WEBSOCKET_PORT"; do
+            for q in "$other" $((other + 1000)) $((other + 2000)); do
+                [ "$p" != "$q" ] || die "port $p belongs to the site $(basename "$(dirname "$conf")"): choose another --port"
+            done
+        done
+    done
+fi
 
 echo "== user"
 id "$USER_NAME" >/dev/null 2>&1 || useradd --system --home-dir "$DATA" --shell /usr/sbin/nologin "$USER_NAME"
@@ -83,6 +112,8 @@ echo "== data"
 mkdir -p "$DATA/data" "$DATA/outbox" "$DATA/modules" "$DATA/pydeps" "$STATE" "$ETC"
 chown "$USER_NAME:$USER_NAME" "$DATA" "$DATA/data" "$DATA/outbox"
 chown root:"$USER_NAME" "$DATA/modules" "$DATA/pydeps"
+# Closed to every other user of the server, the other sites included.
+chmod 0750 "$DATA"
 chmod 0755 "$DATA/modules" "$DATA/pydeps"
 chmod 0700 "$STATE"
 
@@ -129,6 +160,7 @@ data_dir = $DATA/data
 addons_path = $ROOT/current/addons,$ROOT/current/odoo/addons,$DATA/modules/current
 http_interface = 127.0.0.1
 http_port = $PORT
+gevent_port = $WEBSOCKET_PORT
 proxy_mode = True
 without_demo = all
 CONF
@@ -203,5 +235,6 @@ runuser -u "$USER_NAME" -- env WEBDOO_INSTANCE="$INSTANCE" WEBDOO_RUNTIME=local 
 
 systemctl enable --now "webdoo@$INSTANCE.service"
 echo
-echo "Webdoo $INSTANCE runs on http://127.0.0.1:$PORT (put a TLS reverse proxy in front)."
+echo "Webdoo $INSTANCE runs on http://127.0.0.1:$PORT (put a TLS reverse proxy in front,"
+echo "with /websocket on port $WEBSOCKET_PORT; see doc/webdoo/deploy.md)."
 echo "Sign in as admin with the password in $ETC/admin_password (also the master password)"

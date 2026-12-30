@@ -12,7 +12,7 @@
 # Options:
 #   --docker | --native   force a mode (default: Docker when it is available)
 #   --instance NAME       name of the site: lowercase letters and digits (webdoo)
-#   --port PORT           published port (8069)
+#   --port PORT           published port (8069); PORT + 2000 is its websocket
 #   --version VERSION     Webdoo release to install, e.g. 20.0.1 (last release)
 #   --dir DIR             Docker: folder for the compose file (~/webdoo/NAME)
 #   --local               Docker: publish on 127.0.0.1 only (default on macOS)
@@ -27,7 +27,7 @@ REPO="AA-EION/Webdoo"
 SERIES="20.0"
 MODE=""
 INSTANCE="webdoo"
-PORT="8069"
+PORT=""
 VERSION=""
 DIR=""
 LOCAL=""
@@ -83,7 +83,7 @@ while [ $# -gt 0 ]; do
 done
 
 echo "$INSTANCE" | grep -Eq '^[a-z][a-z0-9]{2,30}$' || die "--instance: lowercase letters and digits, 3 to 31 characters"
-echo "$PORT" | grep -Eq '^[0-9]{2,5}$' || die "--port: a number"
+[ -z "$PORT" ] || { echo "$PORT" | grep -Eq '^[0-9]{2,5}$' && [ "$PORT" -ge 1 ] && [ "$PORT" -le 63535 ]; } || die "--port: a number up to 63535"
 
 printf '%s\n' "${B}Webdoo installer${R} ${D}· the lightweight, self-hosted website builder${R}"
 
@@ -106,6 +106,20 @@ need curl || die "curl is required"
 
 SUDO=""
 if [ "$(id -u)" != 0 ]; then need sudo && SUDO="sudo"; fi
+
+# port_used PORT: something on this machine listens on it.
+port_used() {
+    if need ss; then [ -n "$(ss -ltnH "sport = :$1" 2>/dev/null)" ]
+    elif need lsof; then lsof -nP -iTCP:"$1" -sTCP:LISTEN >/dev/null 2>&1
+    else return 1; fi
+}
+# check_ports PORT...: for a new site only, before anything is created.
+check_ports() {
+    for p in "$@"; do
+        port_used "$p" && die "port $p is already in use on this machine. For another site choose its own name and port: --instance NAME --port PORT (it uses PORT, PORT + 2000 for the websocket and, in the native install, PORT + 1000)"
+    done
+    return 0
+}
 
 docker_ok() { need docker && docker info >/dev/null 2>&1; }
 compose_ok() { docker compose version >/dev/null 2>&1; }
@@ -181,6 +195,32 @@ install_docker() {
     DIR="${DIR:-$HOME/webdoo/$INSTANCE}"
     BIND="0.0.0.0"
     { [ -n "$LOCAL" ] || [ "$PLATFORM" = macos ]; } && BIND="127.0.0.1"
+    WEBSOCKET_PORT=""
+    if [ -f "$DIR/.env" ]; then
+        # The site exists: keep its settings. Without this, a second site installed with
+        # only --port would take the place of the first one.
+        setting() { sed -n "s/^$1=//p" "$DIR/.env" | tail -1; }
+        old_port="$(setting WEBDOO_PORT)"; old_port="${old_port:-8069}"
+        if [ -n "$PORT" ] && [ "$PORT" != "$old_port" ]; then
+            ask "The site \"$INSTANCE\" already exists on port $old_port. Move it to port $PORT?" \
+                || die "the site \"$INSTANCE\" already exists on port $old_port. For another site, choose its own name: --instance NAME --port $PORT"
+        else
+            PORT="$old_port"
+            WEBSOCKET_PORT="$(setting WEBDOO_WEBSOCKET_PORT)"
+        fi
+        [ -n "$LOCAL" ] || BIND="$(setting WEBDOO_BIND)"
+        BIND="${BIND:-0.0.0.0}"
+        # Its version only changes through the orchestrator.
+        running="$($DOCKER inspect -f '{{.Config.Image}}' "webdoo-$INSTANCE-web" 2>/dev/null | sed 's/@.*//; s/.*://' || true)"
+        if echo "$running" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' && [ "$running" != "$VERSION" ]; then
+            info "the site runs Webdoo $running: it stays there (update it from Settings > Webdoo)"
+            VERSION="$running"
+        fi
+    else
+        PORT="${PORT:-8069}"
+        check_ports "$PORT" "$((PORT + 2000))"
+    fi
+    WEBSOCKET_PORT="${WEBSOCKET_PORT:-$((PORT + 2000))}"
 
     step "Preparing $DIR"
     mkdir -p "$DIR"
@@ -191,13 +231,18 @@ install_docker() {
             || die "could not download the compose file for $REF"
     fi
     umask 077
+    # Settings added by hand (memory, automatic updates...) are kept.
+    extra=""
+    [ -f "$DIR/.env" ] && extra="$(grep -Ev '^(#|$|WEBDOO_(INSTANCE|VERSION|PORT|WEBSOCKET_PORT|BIND)=)' "$DIR/.env" || true)"
     cat > "$DIR/.env" <<ENV
 # Webdoo $INSTANCE. Change WEBDOO_VERSION only through the orchestrator
 # (Settings > Webdoo), which checks versions and migrations first.
 WEBDOO_INSTANCE=$INSTANCE
 WEBDOO_VERSION=$VERSION
 WEBDOO_PORT=$PORT
+WEBDOO_WEBSOCKET_PORT=$WEBSOCKET_PORT
 WEBDOO_BIND=$BIND
+${extra}
 ENV
     info "compose.yaml and .env ready (Webdoo $VERSION, orchestrator latest)"
 
@@ -208,6 +253,7 @@ ENV
     MASTER="$($DOCKER run --rm -v "webdoo_${INSTANCE}_secrets:/s:ro" --network none --entrypoint cat postgres:16-alpine /s/admin_password 2>/dev/null || true)"
     HOST="localhost"; [ "$BIND" = 0.0.0.0 ] && [ "$PLATFORM" = linux ] && HOST="$(hostname -I 2>/dev/null | awk '{print $1}')"
     done_msg "http://${HOST:-localhost}:$PORT" \
+        "Websocket:        port $WEBSOCKET_PORT (send /websocket there from the reverse proxy)" \
         "Files:            $DIR (cd there for docker compose ps, logs, down)" \
         "User:             admin" \
         "Password:         ${MASTER:-docker run --rm -v webdoo_${INSTANCE}_secrets:/s:ro alpine cat /s/admin_password}"
@@ -246,8 +292,10 @@ install_native() {
         *.*.*) release_opt="--version $VERSION" ;;
         *) release_opt="--series $VERSION" ;;
     esac
-    $SUDO sh "$SRC/deploy/install.sh" --instance "$INSTANCE" --port "$PORT" $release_opt
+    $SUDO sh "$SRC/deploy/install.sh" --instance "$INSTANCE" ${PORT:+--port "$PORT"} $release_opt
+    PORT="$($SUDO sed -n 's/^http_port = //p' "/etc/webdoo/$INSTANCE/odoo.conf")"
     done_msg "http://127.0.0.1:$PORT" \
+        "Websocket:        port $((PORT + 2000)) (send /websocket there from the reverse proxy)" \
         "Services:         webdoo@$INSTANCE, webdoo-db@$INSTANCE, webdoo-orchestrator@$INSTANCE" \
         "User:             admin" \
         "Password:         sudo cat /etc/webdoo/$INSTANCE/admin_password"

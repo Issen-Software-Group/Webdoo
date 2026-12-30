@@ -51,6 +51,7 @@ On Linux without Docker, `install.sh` can install Docker (get.docker.com) or
 install Webdoo natively (`--native`, which runs `deploy/install.sh`; packages
 are installed with apt on Debian and Ubuntu 24.04+). Inside a container
 without access to Docker it stops and explains how to mount the socket.
+Running it again for a site that exists keeps its port, version and settings.
 Options: `--instance`, `--port`, `--version`, `--dir`, `--local`, `--yes`
 (`-Instance`, `-Port`, `-Version`, `-Dir`, `-Public`, `-Yes` on Windows).
 
@@ -63,7 +64,8 @@ volume on the first start, the orchestrator writes its configuration from the
 variables, and PostgreSQL tunes itself inline. In Portainer, use Stacks > Add
 stack with the web editor or with this repository and the compose path
 `deploy/webdoo-compose.yaml`. Variables: `WEBDOO_INSTANCE` (letters and digits),
-`WEBDOO_VERSION`, `WEBDOO_PORT`, `WEBDOO_BIND` (`0.0.0.0` by default; use
+`WEBDOO_VERSION`, `WEBDOO_PORT`, `WEBDOO_WEBSOCKET_PORT` (for `/websocket`; a
+free one when not set), `WEBDOO_BIND` (`0.0.0.0` by default; use
 `127.0.0.1` behind a reverse proxy), `WEBDOO_MEMORY`, `WEBDOO_CPUS`,
 `POSTGRES_MEMORY`. The first start gives the user `admin` a generated password
 (also the master password of the server); there is no default one:
@@ -151,6 +153,65 @@ versions are installed side by side in `/opt/webdoo/<instance>/releases/<version
 (`--version 20.0.N`; the orchestrator downloads newer ones from the release's
 source tarball and builds their venv) and OpenUpgrade in `upgrade/<series>`;
 the orchestrator switches the `current` link.
+
+Each site uses three ports, all on 127.0.0.1: `--port` (Webdoo), that plus 1000
+(its orchestrator) and that plus 2000 (its websocket). The sites of a server
+share its memory in equal parts, counted when each one starts. To give one a
+fixed amount, set it on its services and restart them; it is respected:
+
+```
+sudo systemctl set-property webdoo@acme.service MemoryMax=3G
+sudo systemctl set-property webdoo-db@acme.service MemoryMax=1G
+sudo systemctl restart webdoo-db@acme webdoo@acme
+```
+
+## Several sites on one server
+
+Run the installer once per site, each with its own name and port:
+
+```
+curl -fsSL https://raw.githubusercontent.com/AA-EION/Webdoo/20.0/install.sh | sh -s -- --instance acme --port 8069 --local
+curl -fsSL https://raw.githubusercontent.com/AA-EION/Webdoo/20.0/install.sh | sh -s -- --instance shop --port 8070 --local
+```
+
+Nothing is shared between them: each has its own database server, files,
+modules, Python dependencies, secrets, backups and orchestrator, in volumes
+`webdoo_<instance>_*` and separate networks with Docker, or in
+`/var/lib/webdoo/<instance>` under its own system user with the direct
+install. A module installed in one does not exist in the other, and each one is
+updated, backed up and restored from its own Settings > Webdoo, at its own
+version. CI checks it on real sites (`tools/webdoo/two_sites_e2e.sh`). With
+Docker, each site takes up to 2 GB for Webdoo and 1 GB for PostgreSQL by default
+(`WEBDOO_MEMORY`, `POSTGRES_MEMORY` in `~/webdoo/<instance>/.env`; then
+`docker compose up -d` there).
+
+## Domain and HTTPS
+
+Put a reverse proxy in front of the sites, and publish them only on 127.0.0.1
+(`--local`). The proxy sends everything to the port of the site, and
+`/websocket` to its websocket port: the site's port plus 2000. Without that the
+site works, but notifications do not arrive live. With
+[Caddy](https://caddyserver.com), which gets and renews the certificates by
+itself, this is the whole `/etc/caddy/Caddyfile` of the two sites above:
+
+```
+acme.example.com {
+    encode zstd gzip
+    reverse_proxy /websocket 127.0.0.1:10069
+    reverse_proxy 127.0.0.1:8069
+}
+
+shop.example.com {
+    encode zstd gzip
+    reverse_proxy /websocket 127.0.0.1:10070
+    reverse_proxy 127.0.0.1:8070
+}
+```
+
+The domains must point to the server, with ports 80 and 443 open. Any other
+proxy works if it sends `X-Forwarded-Host`, `X-Forwarded-Proto` and
+`X-Forwarded-For`, and passes the websocket through (`Upgrade` and `Connection`
+headers).
 
 ## Visitors' country
 

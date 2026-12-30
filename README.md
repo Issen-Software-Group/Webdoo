@@ -162,6 +162,8 @@ Linux without Docker it can install Docker or install Webdoo natively with
 systemd (`| sh -s -- --native`). Inside a container it uses the Docker of the
 host when its socket is mounted. Options: `--instance`, `--port`, `--version`,
 `--local` (`-Instance`, `-Port`, `-Version`, `-Public` on Windows).
+For [several sites on one server](doc/webdoo/deploy.md#several-sites-on-one-server),
+run it once per site with its own `--instance` and `--port`.
 
 <br>
 

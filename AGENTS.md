@@ -246,7 +246,9 @@ Goals, in rough order of how often they decide a trade-off:
 - Orchestrator: `python -m unittest` in `orchestrator/`, and
   `tools/webdoo/orchestrator_e2e.sh` against a real Docker site (update,
   automatic rollback, restore; also the direct install, with `systemd`) and
-  `tools/webdoo/orchestrator_self_update_e2e.sh`; CI runs them all.
+  `tools/webdoo/orchestrator_self_update_e2e.sh`, and
+  `tools/webdoo/two_sites_e2e.sh` for two sites on one server (Docker and
+  direct install); CI runs them all.
 - Python libraries: `requirements.txt` raises the ones with known
   vulnerabilities over Odoo's pins; run `pip-audit` after a merge.
 - Docker: CI builds the image and runs the whole compose stack on every pull
@@ -340,10 +342,13 @@ welcome; bring evidence.
 
 - Streamable HTTP, stateless JSON-RPC at `/mcp`: the 2026-07-28 protocol
   (`server/discover`, version and client in `_meta`) and the older ones that
-  start with `initialize`; OAuth 2.1 with dynamic
-  client registration and PKCE S256, rotating refresh tokens; API keys with
-  an `mcp` scope for scripts. *Weak spot:* 2026-07-28 deprecates dynamic
-  registration in favor of client ID metadata documents, not supported yet.
+  start with `initialize`; OAuth 2.1 with client
+  ID metadata documents (`models/client_metadata.py`), dynamic client
+  registration for older clients (deprecated in 2026-07-28), PKCE S256 and
+  rotating refresh tokens; API keys with an `mcp` scope for scripts.
+  *Security-sensitive:* the server reads an address chosen by the client, so
+  only public addresses are reached. *Weak spot:* a server whose only way out
+  is an HTTP proxy cannot read those documents.
 - **Policies per group or user** with sensitive **gates** (`code`,
   `secrets`, `irreversible`, `files`, `users`, `money`, and those modules add)
   on top of Odoo access rights.
